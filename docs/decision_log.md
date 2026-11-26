@@ -68,3 +68,66 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision (recommendation to the AI team):** chronological validation only, with a validation window that contains 2026-10-17 → 2026-10-24. Report metrics knowing they rest on 7 episodes. Favour precision when choosing thresholds.
 - **Evidence:** All anomalies are in the last 8 training days (F-08). Random splits would leak neighbouring days of the same episode. Test precision < 0.40 triggers a score cap (specification §8).
 - **Would change if:** organizers release additional labelled data.
+
+## D-005 — Duplicate rule: exact match on all 7 columns
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** 153 (train) / 58 (test) repeated rows (F-03).
+- **Options:** keep all rows; remove rows matching on all 7 columns; remove looser matches (e.g. same merchant + amount + minute).
+- **Decision:** remove only rows identical on all 7 original columns, keeping the first. Record the count per merchant-day in `duplicates_removed_count`.
+- **Evidence:** Same card, same amount, same second, same status is not a plausible pair of real payments. Every duplicate occurs exactly twice, and no rows match on everything except the card. Looser rules would risk deleting real activity.
+- **Would change if:** SATIM says repeated submissions are real retries that should count as activity.
+
+## D-006 — Unusual amounts are kept, flagged, never imputed
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Missing (44/22), zero (32/11) and negative (35/8) amounts (F-04).
+- **Options:** delete; impute (mean/median); keep with flags.
+- **Decision:** keep all of them with `amount_is_missing/zero/negative` flags. Missing amounts are excluded from sums and averages but still count as transactions. Negative and zero amounts are included in totals.
+- **Evidence:** Specification §2.1 asks to document negative amounts and not discard information. Negatives are not refunds (all Refunded rows are positive), so their meaning is unknown and deleting or reinterpreting them would invent information. Imputing amounts would invent financial values.
+- **Would change if:** SATIM explains what negative amounts represent (e.g. reversals that should be netted).
+
+## D-007 — Missing channel → `Unknown`; missing category → recovered
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Missing channels (195/71) and categories (475/192) (F-05, F-06).
+- **Options:** drop rows; guess the channel; fill the category from the merchant.
+- **Decision:** channel set to `Unknown` (flagged, with its own count column). Category filled from the merchant's consistent category (flagged). It falls back to `Unknown` if a merchant ever had conflicting categories.
+- **Evidence:** A channel varies per transaction, so it cannot be inferred. A category is a fixed merchant attribute: 36 of 36 merchants have exactly one category across train and test, so recovery is exact (667 of 667 recovered).
+- **Would change if:** a merchant shows conflicting categories in new data.
+
+## D-008 — `rejection_rate` = Declined / all transactions
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** What counts as a rejection for S3?
+- **Options:** Declined only; Declined + Cancelled.
+- **Decision:** Declined only. Cancelled and Refunded keep separate counts and rates.
+- **Evidence:** A decline is the payment system refusing a payment, which is the operational signal behind S3 and the `SPIKE_DECLINED` labels (e.g. MER-5940 at 55–80% declined vs a 4% baseline). Cancellations may be customer or merchant actions. Agreed with the data-prep owner.
+- **Would change if:** SATIM defines rejection differently, or SPIKE_DECLINED-type labels turn out to track cancellations.
+
+## D-009 — Complete merchant-day calendar; new merchants start at first transaction
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** A group-by loses zero-activity days, which are exactly the S4 cases (F-09, F-13).
+- **Options:** group-by only; calendar for all merchants over the whole period; calendar from each merchant's first transaction.
+- **Decision:** one row per merchant per day from max(period start, first transaction) to period end. Counts and totals are 0 on empty days; averages and rates are empty, not 0.
+- **Evidence:** Gives 1,890 train rows (= labels) and 711 test rows (= template keys exactly, including MER-6060 from 2026-11-03). It keeps the 7 train and 11 test zero-activity days. A 0% rejection rate on a day with no payments would be misleading.
+- **Would change if:** the template ever includes days before a merchant's first transaction.
+
+## D-010 — Starter historical features, past-only, history spans train → test
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Teams need normal-behaviour references without future leakage.
+- **Options:** leave all to the AI team; compute a small shared set.
+- **Decision:** compute a starter set (previous day, 7/28-day mean/std/median, same-weekday mean, 28-day rejection rate, z-score) using `shift(1)` before each window. One calendar spans train and test so test days can use training history. Labels are never used.
+- **Evidence:** Shared definitions keep the backend, dashboard and model consistent. Leakage is ruled out by two automated checks (cut-off recomputation; the current day's values do not move its baseline).
+- **Would change if:** the AI team needs baselines that exclude past anomalies (see the limitations in the cleaning report).
+
+## D-011 — Shared files committed; quality checks are code, not a manual step
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Teammates need trustworthy files, and evaluators must reproduce them.
+- **Options:** share files informally; regenerate locally; commit processed files plus an automated check script.
+- **Decision:** `prepare_data.py` regenerates everything from the originals. `quality_checks.py` runs 54 checks and fails loudly. Processed files are committed (D-003).
+- **Evidence:** Specification §8 requires the pipeline to be re-runnable by the evaluation team.
+- **Would change if:** the processed files become large or are regenerated inside the backend at startup.
