@@ -1,0 +1,18 @@
+# Raw official CSVs contain masked_pan values: never commit them.
+# Teammates get them from the organizers and place them in data/.
+data/*.csv
+
+# Processed outputs (data/processed/) contain no card data and ARE committed.
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
