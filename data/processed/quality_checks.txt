@@ -1,0 +1,56 @@
+PASS  original X_train_transactions.csv unchanged
+PASS  original y_train_labels.csv unchanged
+PASS  original X_test_transactions.csv unchanged
+PASS  original y_pred_template.csv unchanged
+PASS  train: removed rows are exactly the 153 exact duplicates
+PASS  train: no duplicate transaction_id
+PASS  train: no duplicate rows in cleaned transactions  [0 rows identical apart from id]
+PASS  train: amounts identical to originals (missing kept missing)
+PASS  train: statuses identical to originals
+PASS  train: channels identical to originals (missing -> Unknown)
+PASS  train: non-missing categories unchanged
+PASS  train: all transaction_date values valid
+PASS  train: date column matches transaction_date
+PASS  train: all merchant-day dates valid
+PASS  train: merchant-day keys unique
+PASS  train: calendar has every day per merchant up to period end
+PASS  train: zero-activity days preserved (7)
+PASS  train: every merchant-day with transactions is present
+PASS  train: sum of transaction_count equals cleaned rows
+PASS  train: status counts add up to transaction_count
+PASS  train: channel counts add up to transaction_count
+PASS  train: total_amount reconciles with transaction amounts  [329813843.59 vs 329813843.59]
+PASS  train: rates are empty (not 0) on zero-activity days
+PASS  test: removed rows are exactly the 58 exact duplicates
+PASS  test: no duplicate transaction_id
+PASS  test: no duplicate rows in cleaned transactions  [0 rows identical apart from id]
+PASS  test: amounts identical to originals (missing kept missing)
+PASS  test: statuses identical to originals
+PASS  test: channels identical to originals (missing -> Unknown)
+PASS  test: non-missing categories unchanged
+PASS  test: all transaction_date values valid
+PASS  test: date column matches transaction_date
+PASS  test: all merchant-day dates valid
+PASS  test: merchant-day keys unique
+PASS  test: calendar has every day per merchant up to period end
+PASS  test: zero-activity days preserved (11)
+PASS  test: every merchant-day with transactions is present
+PASS  test: sum of transaction_count equals cleaned rows
+PASS  test: status counts add up to transaction_count
+PASS  test: channel counts add up to transaction_count
+PASS  test: total_amount reconciles with transaction amounts  [126715522.95 vs 126715522.95]
+PASS  test: rates are empty (not 0) on zero-activity days
+PASS  no masked_pan column or card numbers in processed files
+PASS  clean transactions: train and test have identical columns
+PASS  merchant-day: test columns = train columns minus label columns
+PASS  merchant-day: train and test column types compatible
+PASS  merchant-day: test file has no label columns
+PASS  clean labels identical to original labels
+PASS  labels: every label key matches exactly one merchant-day (and vice versa)
+PASS  labels: is_anomaly and anomaly_type match after join  [31 anomaly days]
+PASS  clean_test_template.csv byte-identical to y_pred_template.csv
+PASS  test merchant-day keys = template keys  [711 template rows]
+PASS  history features use past data only (recomputed at 6 cut-off dates)  [2026-09-11, 2026-10-16, 2026-10-24, 2026-10-25, 2026-11-02, 2026-11-13]
+PASS  historical baselines do not use the current day's values  [2026-10-11]
+
+54/54 checks passed

@@ -1,0 +1,133 @@
+# Decision Log
+
+Each entry records a real decision: the problem, options considered, the
+choice, the evidence behind it, and what new evidence would change it.
+Timestamps are when the decision was written down; the Git commit that
+introduced each entry is the authoritative timestamp.
+
+All numbers come from the official files in `data/`
+(`X_train_transactions.csv`, `y_train_labels.csv`,
+`X_test_transactions.csv`, `y_pred_template.csv`).
+
+---
+
+## Data findings (exploration, 2026-11-26)
+
+These are observations, not decisions. Decisions below refer to them.
+
+| ID | Finding |
+|----|---------|
+| F-01 | Train: 24,582 transactions, 35 merchants, 2026-09-01 → 2026-10-24 (54 days). Test: 8,790 transactions, 36 merchants, 2026-10-25 → 2026-11-13 (20 days). Train and test periods are contiguous. |
+| F-02 | Every transaction has the 7 specified columns. `transaction_date` always uses `YYYY-MM-DD HH:MM:SS`; all values parse. |
+| F-03 | Exact duplicate rows (all 7 columns identical): 153 in train, 58 in test, always in pairs. |
+| F-04 | `amount`: missing 44 (train) / 22 (test); zero 32 / 11; negative 35 / 8. Negative amounts are almost all `Accepted` (33 of 35 in train); every `Refunded` row has a positive amount, so negatives are **not** refunds. Max train amount is exactly 600,000.00. |
+| F-05 | `payment_channel` missing: 195 (train) / 71 (test). Five channels otherwise. |
+| F-06 | `merchant_category` missing: 475 (train) / 192 (test). Each merchant has exactly one category in all non-missing rows. |
+| F-07 | Statuses: Accepted, Declined, Cancelled, Refunded (no others). |
+| F-08 | Labels: 1,890 rows = 35 merchants × 54 days, no gaps or duplicates. 31 anomalies (1.64%) in 7 episodes on 7 merchants, **all between 2026-10-17 and 2026-10-24**. Types: DROP_VOLUME 11, INTERRUPTION 6, SPIKE_DECLINED 6, ATYPICAL_SURGE 4, SPIKE_AMOUNT 4. |
+| F-09 | 7 labelled merchant-days have zero transactions (6 INTERRUPTION, 1 DROP_VOLUME). A plain group-by on transactions would drop them. |
+| F-10 | Merchants average ~13 transactions/day (range 7.7–19.4), so daily rates are noisy: 13 normal-labelled days have a declined rate above 20% from only 1–4 declined payments. |
+| F-11 | Weekly pattern: Friday and Saturday average ~502 network transactions/day vs ~427–442 on other days. Hours of the day are uniformly distributed (~4% each). |
+| F-12 | Test contains MER-6060, absent from training, first seen 2026-11-03; the template has 11 rows for it. Template = 35 × 20 + 11 = 711 rows. |
+| F-13 | Test period: network activity on 2026-11-01 (a public holiday in Algeria) is 266 transactions vs ~450 typical; on 2026-11-05 the E-commerce declined rate is 42.6% while other channels stay at 1–5%. 11 template merchant-days of existing merchants have zero transactions. |
+
+---
+
+## D-001 — Analysis unit: merchant-day
+
+- **Recorded:** 2026-11-26 22:00 +01:00
+- **Problem:** At which granularity do we clean, aggregate and detect?
+- **Options:** transaction-level; merchant-hour; merchant-day.
+- **Decision:** merchant-day as the shared unit. Transaction-level data is kept for the transaction view.
+- **Evidence:** Labels and the prediction template are keyed by `(merchant_id, date)` (F-08, F-12). Volumes of ~13 transactions/day per merchant (F-10) are too low for hourly rates, and hours carry no usable pattern (F-11).
+- **Would change if:** the organizers require intraday alerts, or evaluation moves to a finer key.
+
+## D-002 — `masked_pan` is internal only
+
+- **Recorded:** 2026-11-26 22:00 +01:00
+- **Problem:** The card field is sensitive, but distinct-card counts are a useful indicator.
+- **Options:** drop it immediately; keep it in processed files; use it internally for aggregates only.
+- **Decision:** Use it only inside the data-preparation step to compute `unique_cards` per merchant-day, then drop it. No processed file, API or UI contains it.
+- **Evidence:** Specification §3 and §4 forbid exposing it; README privacy rules allow aggregate-only use.
+- **Would change if:** never; this is a hard constraint.
+
+## D-003 — Raw data is not committed to Git
+
+- **Recorded:** 2026-11-26 22:00 +01:00
+- **Problem:** The repo has a GitHub remote; raw CSVs contain `masked_pan`.
+- **Options:** commit everything; ignore all data; ignore raw, commit processed.
+- **Decision:** `data/*.csv` is git-ignored. `data/processed/` (no card data) is committed so teammates can pull cleaned files. Everything is reproducible by rerunning the pipeline.
+- **Evidence:** D-002; teammates need shared cleaned files quickly.
+- **Would change if:** processed files grow too large for Git, or organizers forbid redistributing derived data.
+
+## D-004 — Validation must be chronological and cover 17–24 Oct
+
+- **Recorded:** 2026-11-26 22:00 +01:00
+- **Problem:** How to validate detectors with so few labels.
+- **Options:** random split; chronological split; leave-one-episode-out.
+- **Decision (recommendation to the AI team):** chronological validation only, with a validation window that contains 2026-10-17 → 2026-10-24. Report metrics knowing they rest on 7 episodes. Favour precision when choosing thresholds.
+- **Evidence:** All anomalies are in the last 8 training days (F-08). Random splits would leak neighbouring days of the same episode. Test precision < 0.40 triggers a score cap (specification §8).
+- **Would change if:** organizers release additional labelled data.
+
+## D-005 — Duplicate rule: exact match on all 7 columns
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** 153 (train) / 58 (test) repeated rows (F-03).
+- **Options:** keep all rows; remove rows matching on all 7 columns; remove looser matches (e.g. same merchant + amount + minute).
+- **Decision:** remove only rows identical on all 7 original columns, keeping the first. Record the count per merchant-day in `duplicates_removed_count`.
+- **Evidence:** Same card, same amount, same second, same status is not a plausible pair of real payments. Every duplicate occurs exactly twice, and no rows match on everything except the card. Looser rules would risk deleting real activity.
+- **Would change if:** SATIM says repeated submissions are real retries that should count as activity.
+
+## D-006 — Unusual amounts are kept, flagged, never imputed
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Missing (44/22), zero (32/11) and negative (35/8) amounts (F-04).
+- **Options:** delete; impute (mean/median); keep with flags.
+- **Decision:** keep all of them with `amount_is_missing/zero/negative` flags. Missing amounts are excluded from sums and averages but still count as transactions. Negative and zero amounts are included in totals.
+- **Evidence:** Specification §2.1 asks to document negative amounts and not discard information. Negatives are not refunds (all Refunded rows are positive), so their meaning is unknown and deleting or reinterpreting them would invent information. Imputing amounts would invent financial values.
+- **Would change if:** SATIM explains what negative amounts represent (e.g. reversals that should be netted).
+
+## D-007 — Missing channel → `Unknown`; missing category → recovered
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Missing channels (195/71) and categories (475/192) (F-05, F-06).
+- **Options:** drop rows; guess the channel; fill the category from the merchant.
+- **Decision:** channel set to `Unknown` (flagged, with its own count column). Category filled from the merchant's consistent category (flagged). It falls back to `Unknown` if a merchant ever had conflicting categories.
+- **Evidence:** A channel varies per transaction, so it cannot be inferred. A category is a fixed merchant attribute: 36 of 36 merchants have exactly one category across train and test, so recovery is exact (667 of 667 recovered).
+- **Would change if:** a merchant shows conflicting categories in new data.
+
+## D-008 — `rejection_rate` = Declined / all transactions
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** What counts as a rejection for S3?
+- **Options:** Declined only; Declined + Cancelled.
+- **Decision:** Declined only. Cancelled and Refunded keep separate counts and rates.
+- **Evidence:** A decline is the payment system refusing a payment, which is the operational signal behind S3 and the `SPIKE_DECLINED` labels (e.g. MER-5940 at 55–80% declined vs a 4% baseline). Cancellations may be customer or merchant actions. Agreed with the data-prep owner.
+- **Would change if:** SATIM defines rejection differently, or SPIKE_DECLINED-type labels turn out to track cancellations.
+
+## D-009 — Complete merchant-day calendar; new merchants start at first transaction
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** A group-by loses zero-activity days, which are exactly the S4 cases (F-09, F-13).
+- **Options:** group-by only; calendar for all merchants over the whole period; calendar from each merchant's first transaction.
+- **Decision:** one row per merchant per day from max(period start, first transaction) to period end. Counts and totals are 0 on empty days; averages and rates are empty, not 0.
+- **Evidence:** Gives 1,890 train rows (= labels) and 711 test rows (= template keys exactly, including MER-6060 from 2026-11-03). It keeps the 7 train and 11 test zero-activity days. A 0% rejection rate on a day with no payments would be misleading.
+- **Would change if:** the template ever includes days before a merchant's first transaction.
+
+## D-010 — Starter historical features, past-only, history spans train → test
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Teams need normal-behaviour references without future leakage.
+- **Options:** leave all to the AI team; compute a small shared set.
+- **Decision:** compute a starter set (previous day, 7/28-day mean/std/median, same-weekday mean, 28-day rejection rate, z-score) using `shift(1)` before each window. One calendar spans train and test so test days can use training history. Labels are never used.
+- **Evidence:** Shared definitions keep the backend, dashboard and model consistent. Leakage is ruled out by two automated checks (cut-off recomputation; the current day's values do not move its baseline).
+- **Would change if:** the AI team needs baselines that exclude past anomalies (see the limitations in the cleaning report).
+
+## D-011 — Shared files committed; quality checks are code, not a manual step
+
+- **Recorded:** 2026-11-26 22:20 +01:00
+- **Problem:** Teammates need trustworthy files, and evaluators must reproduce them.
+- **Options:** share files informally; regenerate locally; commit processed files plus an automated check script.
+- **Decision:** `prepare_data.py` regenerates everything from the originals. `quality_checks.py` runs 54 checks and fails loudly. Processed files are committed (D-003).
+- **Evidence:** Specification §8 requires the pipeline to be re-runnable by the evaluation team.
+- **Would change if:** the processed files become large or are regenerated inside the backend at startup.

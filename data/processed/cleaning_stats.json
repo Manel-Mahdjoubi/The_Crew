@@ -1,0 +1,107 @@
+{
+  "raw_file_sha256_before": {
+    "train_transactions": "3ccc299f6a2a30441cb6824d78acf9e5d793ef8461a2d5be92ee6af316a70dcd",
+    "train_labels": "ca137fef9639ce278c5916b2cd0710f9764b2e7dc57a8198510efd9ca47e2c88",
+    "test_transactions": "4c010cedcde6be510efee6d8728ea823c6349939480fb597b6af178ac89bc558",
+    "test_template": "7940873aeee31754dd46a2f864794abf2a5eac4266bd6c2c4e57d2f1d124b9f3"
+  },
+  "train_transactions": {
+    "raw_rows": 24582,
+    "exact_duplicates_removed": 153,
+    "duplicate_merchants_affected": 33,
+    "duplicate_status_breakdown": {
+      "Accepted": 139,
+      "Declined": 6,
+      "Refunded": 5,
+      "Cancelled": 3
+    },
+    "clean_rows": 24429,
+    "missing_amount_kept": 44,
+    "zero_amount_kept": 32,
+    "negative_amount_kept": 35,
+    "negative_amount_by_status": {
+      "Accepted": 33,
+      "Declined": 2
+    },
+    "missing_channel_set_unknown": 195,
+    "missing_category": 475,
+    "category_recovered": 475,
+    "category_left_unknown": 0,
+    "status_counts": {
+      "Accepted": 22823,
+      "Declined": 700,
+      "Refunded": 465,
+      "Cancelled": 441
+    },
+    "channel_counts": {
+      "E-commerce (CIB / Edahabia)": 8367,
+      "TPE / POS Terminal": 8178,
+      "Mobile App": 4217,
+      "Contactless / NFC": 2546,
+      "Bank Transfer / Virement": 926,
+      "Unknown": 195
+    },
+    "merchants": 35,
+    "date_min": "2026-09-01",
+    "date_max": "2026-10-24"
+  },
+  "test_transactions": {
+    "raw_rows": 8790,
+    "exact_duplicates_removed": 58,
+    "duplicate_merchants_affected": 27,
+    "duplicate_status_breakdown": {
+      "Accepted": 54,
+      "Refunded": 2,
+      "Declined": 2
+    },
+    "clean_rows": 8732,
+    "missing_amount_kept": 22,
+    "zero_amount_kept": 11,
+    "negative_amount_kept": 8,
+    "negative_amount_by_status": {
+      "Accepted": 8
+    },
+    "missing_channel_set_unknown": 71,
+    "missing_category": 192,
+    "category_recovered": 192,
+    "category_left_unknown": 0,
+    "status_counts": {
+      "Accepted": 8059,
+      "Declined": 312,
+      "Cancelled": 199,
+      "Refunded": 162
+    },
+    "channel_counts": {
+      "E-commerce (CIB / Edahabia)": 2994,
+      "TPE / POS Terminal": 2915,
+      "Mobile App": 1480,
+      "Contactless / NFC": 954,
+      "Bank Transfer / Virement": 318,
+      "Unknown": 71
+    },
+    "merchants": 36,
+    "date_min": "2026-10-25",
+    "date_max": "2026-11-13"
+  },
+  "category_consistency": {
+    "merchants_with_consistent_category": 36,
+    "merchants_with_conflicting_categories": {}
+  },
+  "merchant_day": {
+    "train_rows": 1890,
+    "train_zero_activity_days": 7,
+    "train_anomaly_days": 31,
+    "test_rows": 711,
+    "test_zero_activity_days": 11,
+    "test_merchants_without_training_history": [
+      "MER-6060"
+    ],
+    "template_rows": 711
+  },
+  "raw_file_sha256_after": {
+    "train_transactions": "3ccc299f6a2a30441cb6824d78acf9e5d793ef8461a2d5be92ee6af316a70dcd",
+    "train_labels": "ca137fef9639ce278c5916b2cd0710f9764b2e7dc57a8198510efd9ca47e2c88",
+    "test_transactions": "4c010cedcde6be510efee6d8728ea823c6349939480fb597b6af178ac89bc558",
+    "test_template": "7940873aeee31754dd46a2f864794abf2a5eac4266bd6c2c4e57d2f1d124b9f3"
+  }
+}

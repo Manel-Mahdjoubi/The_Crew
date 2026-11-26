@@ -1,0 +1,3 @@
+# Keep processed data byte-for-byte as the pipeline wrote it (no line-ending
+# conversion), so clean_test_template.csv stays identical to the original.
+data/processed/** -text
