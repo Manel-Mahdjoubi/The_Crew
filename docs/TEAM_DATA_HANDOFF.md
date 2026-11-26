@@ -7,9 +7,8 @@ For the full list of every column, see [data_dictionary.md](data_dictionary.md).
 For every cleaning step and its counts, see
 [data_cleaning_report.md](data_cleaning_report.md).
 
-> **Where the files are:** branch `data-preparation`, folder
-> `data/processed/`. If you don't see them, ask the data-prep owner whether
-> the branch has been pushed and merged yet.
+> **Where the files are:** branch `main`, folder `data/processed/`
+> (merged in PR #1). Run `git pull` on `main` to get them.
 
 ---
 

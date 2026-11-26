@@ -131,3 +131,21 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** `prepare_data.py` regenerates everything from the originals. `quality_checks.py` runs 54 checks and fails loudly. Processed files are committed (D-003).
 - **Evidence:** Specification §8 requires the pipeline to be re-runnable by the evaluation team.
 - **Would change if:** the processed files become large or are regenerated inside the backend at startup.
+
+## D-012 — Shared folder structure with one owner per folder
+
+- **Recorded:** 2026-11-26 23:09 +01:00
+- **Problem:** Five work streams (data prep, AI, backend, frontend, innovation) must work in parallel for three days and still integrate.
+- **Options:** separate repositories; one folder per team inside one repo; layered folders shared by everyone.
+- **Decision:** one repo, with `backend/{data,detection,incidents,api,tests}`, `frontend/`, `outputs/`, `docs/` and `business/`. Each team owns one folder. There is one shared `backend/requirements.txt`. The reference documents move to `docs/reference/`, and the root `README.md` becomes the setup guide. The existing data-prep paths are unchanged.
+- **Evidence:** Separate folders minimise merge conflicts between parallel branches. The specification requires one integrated platform that evaluators can start from the README (§8, §11). `prepare_data.py` depends on its location to find the repo root.
+- **Would change if:** a team needs a conflicting dependency (then split requirements), or the backend needs the pipeline as an importable package.
+
+## D-013 — Stages communicate through CSV files; the frontend only through the API
+
+- **Recorded:** 2026-11-26 23:09 +01:00
+- **Problem:** How do data prep, detection, incidents, the API and the UI exchange information?
+- **Options:** direct Python imports between modules; a database; CSV files with agreed columns plus an HTTP API.
+- **Decision:** each pipeline stage reads and writes CSV files whose columns are defined in `docs/contracts.md`, and `backend/pipeline.py` runs the stages in order. The API is read-only over those files, and the frontend uses the API only. Contracts beyond the fixed data-prep and submission files are **proposed** until the teams agree.
+- **Evidence:** Teams can work independently against committed files. Evaluators reproduce everything with one command. The privacy boundary is simple: only `prepare_data.py` sees raw data.
+- **Would change if:** incident lifecycle state needs updates while the platform is running (then add SQLite), or reading the CSVs becomes too slow (it won't at roughly 33k rows).
