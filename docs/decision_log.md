@@ -197,7 +197,17 @@ These are observations, not decisions. Decisions below refer to them.
 - **Evidence:** about 33k transactions load in under a second and filter in milliseconds. The API is read-only, so a database would add setup steps for evaluators without any benefit. Computing from transactions makes every filter, channel included, behave the same everywhere. Tests confirm the totals equal the merchant-day files exactly.
 - **Would change if:** operators need to save state while the app runs (e.g. acknowledging an incident). Then add SQLite for that state only, never for pipeline data.
 
-> Numbering note: D-019 is used on the unmerged `feature/explanations` branch, so the E4 entries below start at D-020 to avoid a duplicate number when that branch is integrated.
+## D-019 — Explanations: deterministic templates over computed evidence, intended to be called by the detector
+
+- **Recorded:** 2026-11-27 02:10 +01:00
+- **Problem:** Every anomaly needs a plain-language explanation grounded in computed data (spec §2.4). The detector is still changing.
+- **Options:** generic text per anomaly type; an LLM writing free text; deterministic templates filled with evidence computed from the cleaned data.
+- **Decision:** `backend/explanations/` computes the evidence and fills templates per signal (S1–S5). Evidence: observed vs a past-only reference that leaves out holidays and flagged days, channel breakdown, consecutive days, other merchants in the category or on the same channel, last payment time. The detector calls `explain_many()`; the explanation module never calls the detector. Forbidden terms and causal claims are blocked by code. Count reference = 28-day median × network weekday factor. The last-4-same-weekdays median was tried first and rejected: it was too noisy at ~13 payments/day (MER-9151's "usual" swung from 8.5 to 14 on consecutive days).
+- **Evidence:** All 31 labelled training anomalies get correct explanations, with observed values equal to the processed data and the right direction. Without labels, it recognises the 5 Nov E-commerce decline spike as channel-level (42% declined across other merchants vs ~3% usually, high at 19 merchants). It also recognises MER-5940's declines as merchant-specific. An LLM would be harder to audit and would risk sending transaction data outside.
+- **Would change if:** B4 changes the wording rules (edit `wording.py`/templates), or the detector provides its own per-signal evidence that should replace the computed one.
+- **Status (2026-11-27, merged into `feature/frontend`):** **not connected to the detection pipeline yet.** `backend/detection/predict.py` still writes its explanations with its own `backend/detection/explanations.py`; nothing calls `explain_many()`. The sentence "The detector calls `explain_many()`" above describes the intended integration, not current behaviour. When it is connected, `build_context()` must be called with `use_training_labels=False` (and the detector's flags in `exclude`) so that labels are not used at runtime.
+
+> Numbering note: D-019 was reserved for the `feature/explanations` work, which is now merged; the E4 entries below start at D-020. The forecast decisions from `feature/forecast-integration` were renumbered D-031 to D-037 on merge, because D-030 was already used for the negative-amount rule.
 
 ## D-020 — E4 incident correlation: a separate stage over model detections only
 
@@ -304,3 +314,88 @@ These are observations, not decisions. Decisions below refer to them.
 - **Evidence:** the requirement comes from the team. The data does not say what a negative amount represents: negatives are almost all `Accepted` and every `Refunded` row is already positive, so they are not refunds. Converting them is a data rule, not a finding about their meaning.
 - **Effect:** train `total_amount` +748,353.88 and test +271,323.12 (twice the absolute value of the negatives); 35 + 8 merchant-days change on the day itself and 550 + 279 change in `hist_mean_total_amount_28d`. Outputs regenerated with `python backend/pipeline.py` (same detector, thresholds and E3/E4 rules): 6 flags changed (train: MER-3470 2026-09-01 and MER-5446 2026-09-02 newly flagged S5; MER-5693 2026-09-05 S2, MER-6434 2026-09-12 S2 and MER-8657 2026-09-26 S5 no longer flagged; test: MER-8904 2026-11-03 S2 no longer flagged), so the submission has 38 flagged test days instead of 39. E4 has 34 incidents instead of 38 (the 4 single-day incidents built on the unflagged days are gone, none added); because incident IDs are a gap-free sequence, later IDs shifted. Validation of the hybrid at threshold 95: precision 0.857 → 0.947, recall 0.581 (unchanged), F1 0.692 → 0.720 (`docs/model_evaluation.md`).
 - **Would change if:** SATIM explains what negative amounts represent (e.g. reversals that should be netted rather than added).
+
+## D-031 — Extension E1 (Look Ahead) built independently of the detector
+
+- **Recorded:** 2026-11-27 00:32 +01:00
+- **Problem:** The forecast should learn "normal" activity, but the anomaly detector is still being built, and anomalous days in the history drag a forecast down (TEAM_DATA_HANDOFF §5, limitation 1).
+- **Options:** wait for the detector; ignore anomalies; exclude anomalies with whatever evidence is available.
+- **Decision:** the forecast stage (`backend/forecast/`) excludes from its history (a) training days labelled `is_anomaly = 1`, (b) days with `is_anomaly = 1` in `outputs/anomalies.csv` when that file exists, and (c) always, days whose count has a Poisson tail probability < 0.001 under the merchant's median weekday-adjusted level. It runs after detection in `pipeline.py` and is optional, so it never blocks the pipeline.
+- **Evidence:** Rolling backtest (40 origins × 7 days). On normal days of merchants that had an anomaly in the previous 14 days, WAPE is 22.0% with exclusion vs 23.9% without. Without labels or detector, the filter catches all 10 non-holiday zero-activity test days (MER-7175, MER-2729, MER-6434) and the MER-7916 surge of 26–29 Oct.
+- **Would change if:** the detector's output proves more precise than the filter. Then (b) alone may be enough and the filter threshold can be relaxed.
+
+## D-032 — Forecast model: Gamma-Poisson with a shared weekly shape
+
+- **Recorded:** 2026-11-27 00:32 +01:00
+- **Problem:** Which forecasting method for ~13 transactions/merchant/day, 74 days of history, a weekly pattern and one new merchant?
+- **Options:** same weekday last week (seasonal naive); mean of the last 4 same weekdays; per-merchant level × shared weekday factors with a Gamma-Poisson (Negative-Binomial) predictive, at 14/28/56-day or full windows; heavier models (ARIMA, gradient boosting).
+- **Decision:** level × shared weekday factor × holiday factor, with a Gamma prior on each merchant's level centred on its category (worth 2 days of data). The window is chosen automatically by the backtest; the full window currently wins. Heavier models were not tried, because 74 days per merchant is too little for them to beat a well-specified count model and they would be harder to explain.
+- **Evidence:** variance/mean of daily counts on normal days ≈ 1.02 (Poisson fits); no trend in weekly network means. Backtest WAPE on normal days: **22.6%** vs 25.9% (mean of 4 same weekdays) and 34.4% (seasonal naive). The 80%/95% intervals cover 82.4%/96.4% of actual merchant-days. The prior makes intervals for MER-6060 (11 days of history) wider automatically.
+- **Would change if:** a longer history shows a trend or merchant-specific weekly shapes. Then add a trend term or per-category weekday factors and compare them in the same backtest.
+
+## D-033 — Public holidays from a cited calendar; effect estimated network-wide
+
+- **Recorded:** 2026-11-27 00:32 +01:00
+- **Problem:** 1 Nov (Revolution Day) has ~61% of normal activity. The forecast must not treat it as normal, and must anticipate future holidays.
+- **Options:** ignore holidays; hard-code the observed drop; a cited calendar plus an effect estimated from past holidays.
+- **Decision:** `backend/forecast/holidays.py` lists Algeria's fixed-date legal holidays (Law 63-278 as amended). Holidays are kept out of "normal" history. Their effect is one network-wide factor = actual / expected on past holidays (currently 0.61, from 1 holiday). A forecast day that is a holiday is multiplied by that factor and flagged `expected_drop`. If no holiday has been seen yet, the day is flagged `holiday_unmodelled`.
+- **Evidence:** In the backtest, origins before 1 Nov had no past holiday, so 1 Nov was over-forecast by 64% network-wide. That is the error the factor now removes for future holidays, but it rests on a single observation. Lunar (Islamic) holidays are not listed: none falls between 1 Sep and 31 Dec 2026, and later dates get a `calendar_incomplete` flag.
+- **Would change if:** more holidays appear in the data (then estimate per category), or SATIM provides its own calendar.
+
+## D-034 — Forecast = expected *normal* activity; alerts explain deviations
+
+- **Recorded:** 2026-11-27 00:32 +01:00
+- **Problem:** MER-6434 had 0 transactions on 12–13 Nov (the last data days). Should its forecast be 0 or its usual level?
+- **Options:** extrapolate the current state; forecast normal activity and flag the current state.
+- **Decision:** forecast the usual level, and add an `inactive_at_origin` alert stating how many transactions per day are missing if inactivity continues. Network intervals are widened by a dispersion factor measured on all non-holiday days (anomalies included), so they cover what the network really does, while the expected value stays "normal".
+- **Evidence:** An operator needs the reference to judge whether a merchant has recovered; a forecast of 0 would hide the shortfall. Network 80%/95% coverage in the backtest is 78%/90%: slightly narrow, documented in `docs/forecast_evaluation.md`.
+- **Would change if:** operators prefer a "most likely outcome" view; then add a second series that persists the current inactivity.
+
+## D-035 — The forecast tests the detector's flags but does not use them (evidence-based)
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** `outputs/anomalies.csv` now exists (152 flagged days: 113 train, 39 test). Should the forecast keep those days out of "normal" (D-031)?
+- **Options:** always use the flags; never use them; compare both in the backtest and let the existing selection rule decide.
+- **Decision:** both variants are backtest candidates on the same scored days. The rule (lowest merchant WAPE on normal days, D-032) currently keeps **Gamma-Poisson without detector flags**: training labels plus the robust filter. `forecast_summary.json` records `detector_output_available` and `detector_flags_used` separately, and the Look ahead page states the result.
+- **Evidence:**
+  - Merchant WAPE on normal days: 22.4% without the flags vs 22.5% with them; better without in 28 of 40 origins (by 0.07 points on average).
+  - After an anomaly: 21.1% vs 21.6%.
+  - New merchant: 23.9% vs 36.0%. The flags remove 2 of MER-6060's 11 days.
+  - Network: 4.3% vs 4.2% (the flags help slightly there).
+  - Why: the labels and the robust filter already remove the large outages, and the 94 extra training flags are mostly moderate days.
+- **Would change if:** a retrained detector flags fewer moderate days. Rerunning the forecast re-tests this automatically.
+
+## D-036 — Gradient boosting tried as the ML alternative and rejected
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** Is a machine-learning forecaster more accurate than the Gamma-Poisson count model?
+- **Options:** Gamma-Poisson only; add an ML model to the same backtest.
+- **Decision:** `backend/forecast/ml_model.py` is a backtest candidate:
+  - **Model:** `HistGradientBoostingRegressor`, Poisson loss.
+  - **Features:** 28- and 7-day levels, the mean of the target weekday, weekday, horizon, history length, category.
+  - **Training data:** clean targets only, with no target after the origin.
+  - **Hyperparameters:** fixed in advance, not tuned on the backtest.
+
+  It is rejected by the selection rule and kept as the documented alternative.
+- **Evidence:**
+  - Merchant WAPE on normal days: 24.1% vs 22.4% for Gamma-Poisson; after an anomaly: 23.4% vs 21.1%.
+  - Network: 4.8% vs 4.3%.
+  - 80% interval coverage: 80.6% vs 83.0%.
+  - It still beats both baselines (25.8%, 34.6%).
+  - At ~13 transactions/day most variation is Poisson noise, so the extra flexibility does not pay off.
+- **Would change if:** a longer history gives the trees more signal (trend, paydays, holidays). Rerunning the forecast re-tests it automatically.
+
+## D-037 — Forecast in the product: read-only API plus a "Look ahead" page and a merchant panel
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** How do operators see the forecast without breaking the existing screens or the "computed by the backend" rule (spec §2.6)?
+- **Options:** a card on the Overview; a dedicated page; a panel on each merchant page.
+- **Decision:**
+  - **Backend:** four read-only endpoints (`/api/forecast`, `/api/forecast/merchants`, `/api/forecast/merchants/{id}`, `/api/forecast/backtest`), in their own loader, schemas and route files (the teammate pattern).
+  - **Validation:** files with unordered intervals, unknown merchants or card columns are refused (HTTP 500); missing files give empty results.
+  - **Totals:** 7-day totals are computed by the backend (sums of the daily expected values; intervals are not summed, since that would be invalid).
+  - **Frontend:** a "Look ahead" page (chart, day table, alerts, merchants to watch, every merchant, measured accuracy) and a "Next 7 days" panel on each merchant page. The Overview is unchanged (the user's choice, to keep its 10-second design).
+- **Evidence:**
+  - 26 new backend tests, 347 backend tests passing in all.
+  - 6 new end-to-end journeys plus `/forecast` added to the layout and screenshot checks: 58 Playwright tests pass on desktop, tablet and mobile.
+- **Would change if:** operators want the forecast on the Overview. Then add a compact card that links to `/forecast`.

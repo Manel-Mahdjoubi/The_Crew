@@ -1,7 +1,7 @@
 // The only module that talks to the backend. Every request goes through `request()`.
 import type {
-  Anomaly, Dashboard, FilterOptions, Incident, IncidentDetail, MerchantDetail, MerchantSummary,
-  NotedPage, Page, Transaction,
+  Anomaly, BacktestPage, Dashboard, FilterOptions, ForecastOverview, Incident, IncidentDetail, MerchantDetail,
+  MerchantForecast, MerchantSummary, NotedPage, Page, Transaction,
 } from "./types";
 
 // One place for the backend address. Default: explicit IPv4, because uvicorn listens on 127.0.0.1 by default
@@ -99,4 +99,14 @@ export const api = {
   } = {}) => request<NotedPage<Incident>>("/api/incidents", { ...f }),
 
   incident: (id: string) => request<IncidentDetail>(`/api/incidents/${encodeURIComponent(id)}`),
+
+  forecast: () => request<ForecastOverview>("/api/forecast"),
+
+  forecastMerchants: (f: { merchant_id?: string; category?: string; alert?: string; sort_by?: string; order?: "asc" | "desc" } = {}) =>
+    request<{ items: MerchantForecast[]; total: number; note: string }>("/api/forecast/merchants", { ...f }),
+
+  forecastMerchant: (id: string) => request<MerchantForecast>(`/api/forecast/merchants/${encodeURIComponent(id)}`),
+
+  forecastBacktest: (f: { scope?: string; subset?: string; horizon?: string; method?: string } = {}) =>
+    request<BacktestPage>("/api/forecast/backtest", { ...f }),
 };

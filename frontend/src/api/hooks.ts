@@ -31,6 +31,18 @@ export const useIncidents = (f: Args<typeof api.incidents>[0], enabled = true) =
 export const useIncident = (id: string) =>
   useQuery({ queryKey: ["incident", id], queryFn: () => api.incident(id) });
 
+export const useForecast = () =>
+  useQuery({ queryKey: ["forecast"], queryFn: api.forecast });
+
+export const useForecastMerchants = (f: Args<typeof api.forecastMerchants>[0], enabled = true) =>
+  useQuery({ queryKey: ["forecast-merchants", f], queryFn: () => api.forecastMerchants(f), enabled, placeholderData: keepPreviousData });
+
+export const useForecastMerchant = (id: string) =>
+  useQuery({ queryKey: ["forecast-merchant", id], queryFn: () => api.forecastMerchant(id) });
+
+export const useForecastBacktest = (f: Args<typeof api.forecastBacktest>[0]) =>
+  useQuery({ queryKey: ["forecast-backtest", f], queryFn: () => api.forecastBacktest(f) });
+
 /** The two periods of the dataset, plus the last data day, from /api/filters. */
 export function usePeriods() {
   const { data, ...rest } = useFilterOptions();

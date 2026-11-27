@@ -65,6 +65,20 @@ Marks: **provisional** = a starting value, not validated or officially agreed.
 | E3 priority: weights 0.40/0.25/0.20/0.15 — **provisional**; model score not used; strict per-split rank | D-028 |
 | E3 owners: descriptive, **unconfirmed** roles; no automatic escalation | D-029 |
 
+## Forecast (E1, "Look ahead")
+
+Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that branch and renumbered on merge.
+
+| Decision | Entry |
+|---|---|
+| E1 built independently of the detector; anomalous days kept out of "normal" | D-031 |
+| Gamma-Poisson model with a shared weekly shape | D-032 |
+| Public holidays from a cited calendar; effect estimated network-wide | D-033 |
+| Forecast = expected *normal* activity; alerts explain deviations | D-034 |
+| Detector flags tested in the backtest but not used | D-035 |
+| Gradient boosting tried as the ML alternative and rejected | D-036 |
+| Read-only API, "Look ahead" page and merchant panel | D-037 |
+
 ## API
 
 | Decision | Entry / source |
@@ -84,8 +98,8 @@ Marks: **provisional** = a starting value, not validated or officially agreed.
 
 ## Open or uncertain
 
-- **D-019** is used on the unmerged `feature/explanations` branch (explanation templates). Its relation to
-  `backend/detection/explanations.py` is undecided.
+- **D-019** (explanation templates, `backend/explanations/`) is merged but **not connected** to the detection
+  pipeline: `predict.py` still uses `backend/detection/explanations.py`. Connecting it is a separate, undecided task.
 - Holiday handling: one Algerian holiday is hard-coded in `backend/detection/features.py`; no decision entry
   and no cited source.
 - Frontend stack, business rules (B1–B4), real SATIM roles and recovery criteria: not decided.

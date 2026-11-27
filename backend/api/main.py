@@ -12,14 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import CORS_ORIGINS, PROCESSED_DIR
-from .routes import anomalies, dashboard, incidents, merchants, meta, transactions
+from .routes import anomalies, dashboard, forecast, incidents, merchants, meta, transactions
 from .store import load_store
 
 # Each area of the API is one router module. A model output (anomalies,
 # incidents, forecast) is added as a new module in backend/api/routes/ and
 # appended here; see backend/api/README.md, "Adding a model output".
 ROUTERS = [meta.router, dashboard.router, merchants.router, transactions.router, anomalies.router,
-           incidents.router]
+           incidents.router, forecast.router]
 
 
 def create_app(processed_dir=PROCESSED_DIR) -> FastAPI:

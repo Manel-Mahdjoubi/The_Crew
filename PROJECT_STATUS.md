@@ -19,7 +19,7 @@ proposed, awaiting approval). The business pack (B1–B4) has not started.
 | `feature/backend-api` (current) | `dbb66ee` | Structure + model + data API + anomaly API + E4 + E3 + incident API. **Never pushed** |
 | `origin/feature/model` | `4067e6b` | Detection model (teammate; may keep changing) |
 | `origin/feature/api` | `0aa586a` | Data API (teammate; merged into `feature/backend-api`) |
-| `origin/feature/explanations` | `802d9a2` | Explanation module (teammate; **not merged**, see issues) |
+| `origin/feature/explanations` | `802d9a2` | Explanation module (teammate); merged into `feature/frontend` through `feature/forecast-integration`, not connected to the detector (see issues) |
 
 Commits on `feature/backend-api` after `main`:
 
@@ -117,7 +117,7 @@ Nothing is half-done in code. The frontend implementation plan has been proposed
 
 | Issue | Detail |
 |---|---|
-| Two explanation engines | `backend/detection/explanations.py` (used by the model) vs the unmerged `feature/explanations` module. Team must choose before merging; that branch also uses D-019 |
+| Two explanation engines | `backend/detection/explanations.py` (used by the model) and `backend/explanations/` (D-019, merged with the forecast branch but **not connected** to the detection pipeline). Connecting it is a separate task; it must then run with `use_training_labels=False` |
 | Detector misses most drops (S1) | e.g. labelled MER-8410 drop: 0 of 3 days flagged; 12 of 31 labelled train days unflagged |
 | First-week S5 false alarms in train | 83 of 84 train S5 flags fall in 1–7 Sep (short history); E4 excludes them |
 | Validation is optimistic | Threshold chosen on the same 8-day labelled window used to report metrics |

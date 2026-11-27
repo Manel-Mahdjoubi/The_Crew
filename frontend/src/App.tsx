@@ -11,6 +11,7 @@ const Anomalies = lazy(() => import("./pages/Anomalies"));
 const AnomalyDetail = lazy(() => import("./pages/AnomalyDetail"));
 const Merchants = lazy(() => import("./pages/Merchants"));
 const MerchantDetail = lazy(() => import("./pages/MerchantDetail"));
+const Forecast = lazy(() => import("./pages/Forecast"));
 const Method = lazy(() => import("./pages/Method"));
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/anomalies/:merchantId/:date" element={<AnomalyDetail />} />
           <Route path="/merchants" element={<Merchants />} />
           <Route path="/merchants/:id" element={<MerchantDetail />} />
+          <Route path="/forecast" element={<Forecast />} />
           <Route path="/method" element={<Method />} />
           <Route path="*" element={
             <Empty title="This page does not exist">

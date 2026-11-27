@@ -50,8 +50,9 @@ This runs every stage in order:
 | 1. Data preparation | `backend/data/prepare_data.py` | `data/processed/` | ✅ available |
 | 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (66 checks) |
 | 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ available ([model evaluation](docs/model_evaluation.md)) |
-| 4. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
-| 5. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
+| 4. Activity forecast (E1) | `backend/forecast/forecast.py` | `outputs/forecasts.csv`, `outputs/forecast_network.csv`, `outputs/forecast_backtest.csv`, `outputs/forecast_summary.json` | ✅ available |
+| 5. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
+| 6. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
 
 The pipeline stops at the first failing stage. Stages that don't exist yet
 are skipped with a message; they never produce placeholder results.
@@ -88,8 +89,8 @@ uvicorn backend.api.main:app --reload --reload-dir backend
 Then open http://127.0.0.1:8000/docs to try every endpoint. The API serves
 the cleaned data (dashboard, merchants, transactions, filters), the
 anomaly detector's predictions (`/api/anomalies`) and the incident queue
-with E3 priorities (`/api/incidents`). The forecast is not built; see
-[backend/api/README.md](backend/api/README.md).
+with E3 priorities (`/api/incidents`), and the 7-day activity forecast of
+E1 (`/api/forecast`). See [backend/api/README.md](backend/api/README.md).
 
 ## 6. Start the frontend
 
@@ -116,6 +117,7 @@ end-to-end tests: [frontend/README.md](frontend/README.md).
 | `outputs/` | Generated | Detection and incident results, including the submission file |
 | `backend/data/` | Data prep | Cleaning pipeline and quality checks |
 | `backend/detection/` | AI team | Anomaly detection, scoring, explanations, predictions |
+| `backend/forecast/` | Innovation team (E1) | 7-day activity forecast with intervals, backtest and alerts |
 | `backend/incidents/` | Innovation team | Cross-merchant grouping, prioritisation, recovery status |
 | `backend/api/` | Backend team | FastAPI application (reads files, serves JSON) |
 | `backend/tests/` | Everyone | pytest tests, one file per module |
