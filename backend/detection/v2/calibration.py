@@ -34,6 +34,7 @@ Two honest caveats, both reported rather than hidden:
 import numpy as np
 import pandas as pd
 
+from business_rules import RULE_DETECTOR
 from detectors import DETECTOR_NAMES
 
 #: The single tuning parameter. Fixed from the operational target in
@@ -161,6 +162,34 @@ def apply_scores(df, thresholds):
     # (docs/evaluation_protocol.md section 5). The detector declines to decide
     # and says so through the monitoring state instead.
     out.loc[out["monitoring_state"] == "low_confidence", "is_anomaly_pred"] = 0
+
+    # ---- mandatory business rules -------------------------------------------
+    # Applied last, deliberately. Everything above is statistical: a calibrated
+    # threshold, then two suppression gates. A mandated limit is none of those
+    # things, so it is injected after all three and cannot be hidden by a
+    # threshold, by `not_monitored` or by `low_confidence`.
+    #
+    # The score is left alone. Forcing it to ALERT_SCORE would corrupt a
+    # calibrated statistical quantity -- and every average-precision figure
+    # computed from it -- in order to express something that is not a
+    # probability. The consequence is that `is_anomaly_pred` and
+    # `anomaly_score` are no longer equivalent: a row can be flagged with a low
+    # score. Consumers must read the flag, not threshold the score.
+    if "contactless_limit_exceeded" in out.columns:
+        rule_hit = out["contactless_limit_exceeded"].to_numpy() == 1
+        out.loc[rule_hit, "is_anomaly_pred"] = 1
+        # Name the rule as the dominant signal unless a statistical detector
+        # genuinely alerted and was not suppressed. `dominant_detector` is the
+        # arg-max detector on every scored row, firing or not, so testing it
+        # for emptiness would misattribute a rule-only alert to whichever
+        # detector merely scored highest below its threshold. A suppressed
+        # row's statistic was judged untrustworthy, so the rule is the honest
+        # attribution there too. Where a detector did alert -- a real decline
+        # spike that also breaches the limit -- S3 remains the better
+        # description, and the rule stays visible in its own columns regardless.
+        statistical_alert = ((out["anomaly_score"].to_numpy() >= ALERT_SCORE)
+                             & (out["monitoring_state"].to_numpy() == "monitored"))
+        out.loc[rule_hit & ~statistical_alert, "dominant_detector"] = RULE_DETECTOR
     return out
 
 

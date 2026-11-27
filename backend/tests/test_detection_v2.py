@@ -96,9 +96,21 @@ def test_submission_values_are_valid():
     assert submission["is_anomaly"].isin([0, 1]).all()
     assert pd.api.types.is_numeric_dtype(submission["anomaly_score"])
     assert submission["anomaly_score"].between(0, 100).all()
-    # A flagged row must be at or above the alert score, and vice versa.
-    assert (submission.loc[submission["is_anomaly"] == 1, "anomaly_score"] >= C.ALERT_SCORE).all()
-    assert (submission.loc[submission["is_anomaly"] == 0, "anomaly_score"] < C.ALERT_SCORE).all()
+    # A flagged row is either at/above the alert score or a mandated business
+    # rule violation. The rule deliberately does not inflate the statistical
+    # score, so the flag and the score are no longer equivalent: consumers must
+    # read `is_anomaly` rather than threshold `anomaly_score`.
+    anomalies = pd.read_csv(ROOT / "outputs" / "v2" / "anomalies.csv",
+                            dtype={"merchant_id": str, "date": str})
+    test_rows = anomalies[anomalies["split"] == "test"].set_index(["merchant_id", "date"])
+    rule = test_rows["contactless_limit_exceeded"].reindex(
+        pd.MultiIndex.from_arrays([submission["merchant_id"], submission["date"]])).to_numpy()
+    statistical = (submission["anomaly_score"] >= C.ALERT_SCORE).to_numpy()
+    flagged = (submission["is_anomaly"] == 1).to_numpy()
+    assert (flagged == (statistical | (rule == 1))).all(), (
+        "a row must be flagged exactly when it alerts statistically or breaches the rule")
+    # the rule only ever adds: every statistical alert is still an alert
+    assert (flagged | ~statistical).all()
 
 
 @needs_data
@@ -238,7 +250,11 @@ def test_not_monitored_rows_are_never_flagged_and_are_distinguishable(scored):
     train, test, _ = scored
     for frame in (train, test):
         unassessed = frame[frame["monitoring_state"] == "not_monitored"]
-        assert (unassessed["is_anomaly_pred"] == 0).all()
+        # A mandated limit breach is a matter of fact, not of assessment, so it
+        # is reported even here. The statistical invariant is therefore checked
+        # on the rows the rule does not claim.
+        statistical_only = unassessed[unassessed["contactless_limit_exceeded"] == 0]
+        assert (statistical_only["is_anomaly_pred"] == 0).all()
         assert (unassessed["anomaly_score"] == 0.0).all()
         for name in D.DETECTOR_NAMES:
             assert pd.to_numeric(unassessed[name], errors="coerce").isna().all()
@@ -253,7 +269,15 @@ def test_new_merchant_is_not_flagged_for_being_new(scored):
     rows = test[test["merchant_id"].isin(unseen)]
     early = rows[rows["monitoring_state"] == "low_confidence"]
     assert len(early) > 0
-    assert (early["is_anomaly_pred"] == 0).all()
+    # Never flagged for being new, for lacking history, or for differing in
+    # size from its peers. A mandated limit breach is a separate matter --
+    # it needs no history to establish -- so it is excluded from this invariant.
+    not_a_rule_breach = early[early["contactless_limit_exceeded"] == 0]
+    assert len(not_a_rule_breach) > 0
+    assert (not_a_rule_breach["is_anomaly_pred"] == 0).all()
+    # its statistical score never raises an alert on its own, however high
+    assert (early.loc[early["anomaly_score"] >= C.ALERT_SCORE,
+                      "contactless_limit_exceeded"] == 1).all()
     # Its amount and decline detectors must be undefined, not guessed from the category.
     for name in ("S2_amount", "S3_declined"):
         assert pd.to_numeric(early[name], errors="coerce").isna().all()
@@ -272,8 +296,16 @@ def test_low_confidence_rows_carry_a_score_but_never_alert(scored):
         low = frame[frame["monitoring_state"] == "low_confidence"]
         if not len(low):
             continue
-        assert (low["is_anomaly_pred"] == 0).all(), \
-            "a low_confidence row must never raise an alert"
+        # The restriction is on *statistical* alerting: with under a week of
+        # its own history there is no way to separate "unusual for this
+        # merchant" from "this merchant is bigger than its peers". A mandated
+        # limit needs no history at all, so a breach is still reported.
+        statistical_only = low[low["contactless_limit_exceeded"] == 0]
+        assert (statistical_only["is_anomaly_pred"] == 0).all(), \
+            "a low_confidence row must never raise a statistical alert"
+        assert (low.loc[low["is_anomaly_pred"] == 1,
+                        "contactless_limit_exceeded"] == 1).all(), \
+            "the only alerts permitted here are mandated rule violations"
         # but it is still scored, so an operator can see where the day sits
         assert low["anomaly_score"].notna().all()
         assert (low["anomaly_score"] > 0).any()

@@ -32,6 +32,9 @@ SIGNAL_OF_DETECTOR = {
     "S2_amount": "S2",
     "S3_declined": "S3",
     "S4_interruption": "S4",
+    #: Not a statistical signal: a mandated business rule. Kept distinct so a
+    #: compliance breach is never read as a statistical finding.
+    "B1_contactless": "B1",
 }
 
 #: Taxonomy type per detector. Zero-activity days are discussed in
@@ -42,6 +45,7 @@ TYPE_OF_DETECTOR = {
     "S2_amount": "SPIKE_AMOUNT",
     "S3_declined": "SPIKE_DECLINED",
     "S4_interruption": "INTERRUPTION",
+    "B1_contactless": "CONTACTLESS_LIMIT_EXCEEDED",
 }
 
 INDICATOR_OF_DETECTOR = {
@@ -50,6 +54,7 @@ INDICATOR_OF_DETECTOR = {
     "S2_amount": "median_amount",
     "S3_declined": "rejection_rate",
     "S4_interruption": "transaction_count",
+    "B1_contactless": "contactless_max_amount",
 }
 
 INVESTIGATION_STEP = {
@@ -64,6 +69,10 @@ INVESTIGATION_STEP = {
                    "gateway issue.",
     "S4_interruption": "Confirm whether the merchant was expected to be closed, or whether "
                        "its terminals and connectivity should be checked.",
+    "B1_contactless": "Mandatory limit breach, not a statistical deviation. Verify the "
+                      "contactless transactions on this merchant-day against the permitted "
+                      "per-transaction ceiling and confirm whether the terminal was "
+                      "correctly configured.",
 }
 
 STATE_NOTE = {
@@ -93,6 +102,12 @@ def anomaly_type_for(row, detector):
     """
     if not detector:
         return "NORMAL"
+    # A business-rule breach is typed by the rule, not by activity level. It is
+    # checked first so the zero-activity reading below cannot override it; in
+    # practice a contactless transaction implies activity, so this is a guard
+    # rather than a live branch.
+    if detector == "B1_contactless":
+        return TYPE_OF_DETECTOR[detector]
     if row.get("has_activity") == 0:
         return "INTERRUPTION"
     return TYPE_OF_DETECTOR[detector]
@@ -216,6 +231,25 @@ def build_explanation(row, detector):
                 f"transactions (S3)."
                 f"{_probability_phrase(row[detector])}{state_note} "
                 f"{INVESTIGATION_STEP[detector]}")
+
+    elif detector == "B1_contactless":
+        # A mandated limit, not a statistic: the reference is the limit itself,
+        # there is no probability to quote, and no historical reference is
+        # involved. Worded so it cannot be read as a statistical finding.
+        from business_rules import CONTACTLESS_LIMIT
+        observed, reference = row.get("contactless_max_amount"), CONTACTLESS_LIMIT
+        reference_method = "mandated_business_limit"
+        count = row.get("contactless_violation_count")
+        total = row.get("contactless_txn_count")
+        factors.append(f"{_fmt(count, 0)} of {_fmt(total, 0)} contactless transactions "
+                       f"above the permitted {_fmt(reference, 0)} per transaction")
+        factors.append(f"largest contactless amount {_fmt(observed)}")
+        text = (f"Merchant {merchant} processed {_fmt(count, 0)} contactless "
+                f"transaction(s) above the permitted limit of {_fmt(reference, 0)} on "
+                f"{date}; the largest was {_fmt(observed)}. This is a breach of a "
+                f"mandatory business limit, not a statistical deviation from the "
+                f"merchant's own behaviour, so it is reported regardless of the "
+                f"statistical score.{state_note} {INVESTIGATION_STEP[detector]}")
 
     else:  # S4_interruption
         observed, reference = 0, row["ref_count"]

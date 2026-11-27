@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import business_rules as B
 import calibration as C
 import detectors as D
 import narrative as E
@@ -52,10 +53,24 @@ ANOMALIES_COLUMNS = [
     "monitoring_state", "signal", "anomaly_type", "indicator", "observed_value",
     "reference_value", "reference_method", "deviation_pct", "contributing_factors",
     "explanation", "if_raw_score", "if_tail_ratio",
+    # mandatory business rule, reported separately from the statistical signals
+    "contactless_limit_exceeded", "contactless_max_amount", "contactless_rule_state",
 ]
 
 
-def criticality_band(score, monitoring_state):
+#: A mandated-limit breach is never reported as "none", whatever its
+#: statistical score, and never below this band. Its score is a statistical
+#: quantity that the rule deliberately does not inflate, so without a floor a
+#: flagged compliance breach could be published as un-triageable.
+RULE_CRITICALITY_FLOOR = "medium"
+
+
+def criticality_band(score, monitoring_state, rule_violation=0):
+    if rule_violation:
+        for floor, label in CRITICALITY_BANDS:
+            if score >= floor:
+                return label
+        return RULE_CRITICALITY_FLOOR
     if monitoring_state == "not_monitored":
         return CRITICALITY_NONE
     for floor, label in CRITICALITY_BANDS:
@@ -75,6 +90,14 @@ def prepare(train_md=None, test_md=None):
     if train_md is None or test_md is None:
         train_md, test_md, _ = R.load_merchant_day()
     train_ref, test_ref = R.build_references(train_md, test_md)
+
+    # Mandatory business rules are evaluated from the transaction files, which
+    # the merchant-day files cannot express: they carry a contactless *count*,
+    # not an amount. Attached before scoring so calibration.apply_scores can
+    # inject the flag after its suppression gates.
+    train_tx, test_tx = B.load_transactions()
+    train_ref = B.attach(train_ref, train_tx)
+    test_ref = B.attach(test_ref, test_tx)
 
     calibration_mask = pd.to_datetime(train_ref["date"]) <= CALIBRATION_END
     dispersion = R.pooled_dispersion(train_ref[calibration_mask])
@@ -106,12 +129,17 @@ def build_anomalies_table(scored, split_name):
             "split": split_name,
             "anomaly_score": round(float(row["anomaly_score"]), 4),
             "is_anomaly": int(row["is_anomaly_pred"]),
-            "criticality": criticality_band(float(row["anomaly_score"]), row["monitoring_state"]),
+            "criticality": criticality_band(float(row["anomaly_score"]),
+                                            row["monitoring_state"],
+                                            int(row["contactless_limit_exceeded"])),
             "monitoring_state": row["monitoring_state"],
             "signal": E.SIGNAL_OF_DETECTOR.get(detector, ""),
             "anomaly_type": E.anomaly_type_for(row, detector),
             "if_raw_score": row["if_raw_score"],
             "if_tail_ratio": row["if_tail_ratio"],
+            "contactless_limit_exceeded": int(row["contactless_limit_exceeded"]),
+            "contactless_max_amount": row["contactless_max_amount"],
+            "contactless_rule_state": row["contactless_rule_state"],
             **evidence,
         })
     return pd.DataFrame(rows, columns=ANOMALIES_COLUMNS)
