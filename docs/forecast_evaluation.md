@@ -155,7 +155,7 @@ documented as the **rejected alternative**.
 
 ## 6. Limitations (honest blind spots)
 
-1. **Holiday effect from one observation.** 0.61 comes from 1 Nov only. It is applied network-wide, although merchants may react differently (e.g. MER-3470 had 0 transactions on 1 Nov). Before 1 Nov the model had no holiday information: in the backtest, holidays were over-forecast by about 63% network-wide.
+1. **Holiday effect from one observation.** 0.61 comes from 1 Nov only. It is applied network-wide, although merchants may react differently (e.g. MER-3470 had 0 transactions on 1 Nov). Before 1 Nov the model had no holiday information: in the backtest, holidays were over-forecast by about 64% network-wide.
 2. **Network intervals are slightly narrow** (78% / 90% vs 80% / 95%). Merchant outages hit the network total in ways the "normal" model does not anticipate. Treat the network 95% interval as roughly a 90% interval.
 3. **Short history.** 74 days: no trend, monthly or payday effects can be estimated. The weekly shape is shared by all merchants.
 4. **Value intervals are empirical** and pooled across merchants. They are rougher than the count intervals.

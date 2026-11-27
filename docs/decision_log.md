@@ -132,6 +132,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** `prepare_data.py` regenerates everything from the originals. `quality_checks.py` runs 54 checks and fails loudly. Processed files are committed (D-003).
 - **Evidence:** Specification §8 requires the pipeline to be re-runnable by the evaluation team.
 - **Would change if:** the processed files become large or are regenerated inside the backend at startup.
+- **Update (2026-11-27):** `quality_checks.py` now runs 66 checks (README, `docs/data_cleaning_report.md`).
 
 ## D-012 — Shared folder structure with one owner per folder
 
@@ -160,6 +161,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Evidence:** chronological validation on 2026-10-17 → 2026-10-24 (31 labelled anomalies, `backend/detection/evaluate.py`, full numbers in `docs/model_evaluation.md`): baseline alone reaches precision=1.000 at recall=0.548 (threshold 80); the hybrid at the chosen threshold (95) reaches precision=0.857, recall=0.581, F1=0.692 — a strict improvement over the baseline alone at a comparable recall level, and the Isolation Forest alone is markedly weaker (best precision 0.571 at recall 0.129, Average Precision 0.356 vs the baseline's 0.747). `max()` (rather than a weighted sum) was chosen because it needs no extra calibration data: either pathway can independently raise an alert, which matches having two complementary approaches rather than one blended score.
 - **Re-run after D-030 (2026-11-27):** with negative amounts converted to positive, the same model and threshold give hybrid precision 0.947, recall 0.581, F1 0.720; baseline alone unchanged (precision 1.000 at recall 0.548, threshold 80); Isolation Forest alone best precision 0.800 at recall 0.129. The choice of the hybrid at threshold 95 is unchanged.
 - **Would change if:** more labelled anomalies become available (a weighted or stacked combination could then be fit and validated instead of `max`).
+- **Average Precision after D-030 (2026-11-27):** baseline 0.747, Isolation Forest alone 0.348, hybrid 0.699 (`docs/model_evaluation.md`). This is the detector on `main` (D-041).
 
 ## D-015 — Random Forest (Approach C) tried and rejected
 
@@ -196,6 +198,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** the API loads `data/processed/` into memory once and computes every indicator on request from the clean transactions, using the merchant-day calendar to keep zero-activity days. There is no database. Model outputs are **not** connected in v1: each will be added as its own loader, schema and router module, so teams never edit the same files.
 - **Evidence:** about 33k transactions load in under a second and filter in milliseconds. The API is read-only, so a database would add setup steps for evaluators without any benefit. Computing from transactions makes every filter, channel included, behave the same everywhere. Tests confirm the totals equal the merchant-day files exactly.
 - **Would change if:** operators need to save state while the app runs (e.g. acknowledging an incident). Then add SQLite for that state only, never for pipeline data.
+- **Status (2026-11-27):** the model outputs are now connected as planned, each with its own loader, schema and route: anomalies, incidents (E4 with E3's priority) and the forecast (D-037). The API is still read-only (D-040).
 
 ## D-019 — Explanations: deterministic templates over computed evidence, intended to be called by the detector
 
@@ -250,6 +253,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** S5 rows with fewer than 7 days of history are excluded. Otherwise an S5 row joins the same merchant's R3 episode as `role = supporting` when it falls on the day before or after that episode's seed days (no chaining through attached days, never into a shared incident); otherwise it forms a `MERCHANT_ATYPICAL` incident, consecutive S5 days of one merchant together, with `role = seed`. `max_anomaly_score` is the highest **seed** score, so a supporting row never sets it; it is not an incident confidence. For S5 seeds, `reference_method` reports how the displayed reference was obtained (`merchant_28d_history` when it equals the merchant-day's `hist_mean_count_28d`, else `s5_display_metric_reference`), because the detector's own value names the detection method.
 - **Evidence:** 82 short-history S5 rows are excluded (81 train, 1 test); 2 S5 rows support MER-8657's surge (INC-023); all 6 S5-only incidents' displayed references equal the merchants' 28-day means exactly.
 - **Would change if:** the detector exports the source of S5 references or a per-feature attribution for S5.
+- **Figures after D-030 (2026-11-27):** 84 S5 flags in training, 83 of them in 1–7 Sep; 84 short-history S5 rows excluded (83 train, 1 test); the 2 supporting S5 rows (MER-8657, 25 and 27 Oct) are in INC-020, because the IDs shifted (D-030); 5 S5-only incidents, all with `merchant_28d_history` references. The rules are unchanged.
 
 ## D-024 — E4 output contract: two files, deterministic IDs, explicit evidence semantics
 
@@ -286,6 +290,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** `estimated_affected_transactions` counts transactions against the frozen reference over the seed days: volume shortfall (interruption, drop, category), excess declines (merchant rejection), the channel's excess declines across all its merchants counted once (channel rejection), excess transactions (surge), absolute deviation (S5). These are approximations, never financial losses or customer counts. `impact = type base + 30 × min(1, estimate / 100) + 20 × min(1, (merchants − 1) / 9)`, capped at 100, with type bases rejection and interruption 50, drop 40, surge 25, atypical 10. The type order is a **temporary stand-in until B1**, not an official impact matrix.
 - **Evidence:** the model score saturates (15 of 38 incidents at 100) and cannot separate incidents; transaction counts are in the data for every incident type.
 - **Would change if:** B1 defines an impact matrix or business costs become available.
+- **Figures after D-030 (2026-11-27):** 15 of the 34 incidents have `max_anomaly_score` = 100.
 
 ## D-028 — E3 priority: components, provisional weights, strict per-split ranking
 
@@ -323,6 +328,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** the forecast stage (`backend/forecast/`) excludes from its history (a) training days labelled `is_anomaly = 1`, (b) days with `is_anomaly = 1` in `outputs/anomalies.csv` when that file exists, and (c) always, days whose count has a Poisson tail probability < 0.001 under the merchant's median weekday-adjusted level. It runs after detection in `pipeline.py` and is optional, so it never blocks the pipeline.
 - **Evidence:** Rolling backtest (40 origins × 7 days). On normal days of merchants that had an anomaly in the previous 14 days, WAPE is 22.0% with exclusion vs 23.9% without. Without labels or detector, the filter catches all 10 non-holiday zero-activity test days (MER-7175, MER-2729, MER-6434) and the MER-7916 surge of 26–29 Oct.
 - **Would change if:** the detector's output proves more precise than the filter. Then (b) alone may be enough and the filter threshold can be relaxed.
+- **Amended by D-035 (2026-11-27):** (b) is tested in the backtest but not used by the method in use. Current figures (`docs/forecast_evaluation.md`): on normal days after an anomaly, WAPE 21.1% with the exclusions vs 22.1% without.
 
 ## D-032 — Forecast model: Gamma-Poisson with a shared weekly shape
 
@@ -332,6 +338,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** level × shared weekday factor × holiday factor, with a Gamma prior on each merchant's level centred on its category (worth 2 days of data). The window is chosen automatically by the backtest; the full window currently wins. Heavier models were not tried, because 74 days per merchant is too little for them to beat a well-specified count model and they would be harder to explain.
 - **Evidence:** variance/mean of daily counts on normal days ≈ 1.02 (Poisson fits); no trend in weekly network means. Backtest WAPE on normal days: **22.6%** vs 25.9% (mean of 4 same weekdays) and 34.4% (seasonal naive). The 80%/95% intervals cover 82.4%/96.4% of actual merchant-days. The prior makes intervals for MER-6060 (11 days of history) wider automatically.
 - **Would change if:** a longer history shows a trend or merchant-specific weekly shapes. Then add a trend term or per-category weekday factors and compare them in the same backtest.
+- **Amended by D-036 (2026-11-27):** gradient boosting was then tried in the same backtest and rejected. Current figures (refreshed after D-030, `docs/forecast_evaluation.md`): WAPE 22.4% vs 25.8% and 34.6%; the 80% / 95% intervals cover 83.0% / 96.6%.
 
 ## D-033 — Public holidays from a cited calendar; effect estimated network-wide
 
@@ -364,6 +371,7 @@ These are observations, not decisions. Decisions below refer to them.
   - Network: 4.3% vs 4.2% (the flags help slightly there).
   - Why: the labels and the robust filter already remove the large outages, and the 94 extra training flags are mostly moderate days.
 - **Would change if:** a retrained detector flags fewer moderate days. Rerunning the forecast re-tests this automatically.
+- **Figures after D-030 (2026-11-27):** 150 flagged days (112 train, 38 test); without the flags the forecast is better in 28 of 40 origins, by 0.05 points; after an anomaly 21.1% vs 21.5%; new merchant 23.9% vs 36.1%; 93 extra training flags. The choice is unchanged.
 
 ## D-036 — Gradient boosting tried as the ML alternative and rejected
 
@@ -384,6 +392,7 @@ These are observations, not decisions. Decisions below refer to them.
   - It still beats both baselines (25.8%, 34.6%).
   - At ~13 transactions/day most variation is Poisson noise, so the extra flexibility does not pay off.
 - **Would change if:** a longer history gives the trees more signal (trend, paydays, holidays). Rerunning the forecast re-tests it automatically.
+- **Figures after D-030 (2026-11-27):** WAPE 24.2% vs 22.4%; after an anomaly 23.5% vs 21.1%; 80% coverage 80.3% vs 83.0%. Its scores can move in the third decimal between scikit-learn versions. The choice is unchanged.
 
 ## D-037 — Forecast in the product: read-only API plus a "Look ahead" page and a merchant panel
 
@@ -414,6 +423,7 @@ These are observations, not decisions. Decisions below refer to them.
   - **Hardening after review:** the POST requires the header `X-SATIM-Action: send-email-alert` (forces a CORS preflight, so other websites cannot trigger it); one send per incident every 10 minutes and 20 per hour (429); provider error text stays in the server log. The automatic stage records each send immediately (no resend after a crash), only treats incidents starting after the last data date already seen as new (regenerated outputs never email history), and uses a lock file.
 - **Evidence:** 33 backend tests with a faked provider (template, privacy, configuration, provider failure, header, cooldown and cap, endpoint, duplicate prevention, crash safety, regenerated incidents, lock); 4 browser tests that never send a real email.
 - **Would change if:** the platform gets user accounts (restrict the action to administrators), or live data arrives (then the automatic stage becomes the main path and the historical wording changes).
+- **Superseded by D-040 (2026-11-27):** the email feature was removed; nothing in this entry is in the product.
 
 ## D-039 — SATIM look and plain language for controllers
 
@@ -448,3 +458,13 @@ These are observations, not decisions. Decisions below refer to them.
   - Manel's own branch, `feature/email-notification`, is unchanged.
 - **Evidence:** the user's report. The feature had never been configured on this machine, so no email was sent.
 - **Would change if:** the team fixes the email alerts on their branch and decides to bring them back.
+- **Status (2026-11-27):** `main` has no email feature either (D-041).
+
+## D-041 — `main` ships this version: the V1 hybrid detector, not the statistical-detector integration
+
+- **Recorded:** 2026-11-27 23:33 +01:00
+- **Problem:** On the evening of 2026-11-27 two integrated versions existed. `main` held Manel's final integration (`72b6661`, from `feature/final-integration`): a statistical detector replacing the hybrid, the forecast using that detector's flags, the email alerts and frontend fixes, recorded there as D-039 to D-041. `feature/forecast-integration` held the V1 hybrid detector (D-014) with all its downstream outputs, the SATIM look (D-039 here) and no email alerts (D-040 here). The two logs use D-038 to D-041 for different decisions.
+- **Options:** keep that `main` and re-apply only the email removal on top; replace `main` with this version; wait for a team decision.
+- **Decision:** at the user's request, `main` takes this version exactly. A merge with the `ours` strategy (`44b5bb8`) records `72b6661` as merged while keeping every file of this branch; `main` was then fast-forwarded to it (no force-push). The shipped detector stays V1 (D-014): 38 flagged test days and 34 incidents (17 in the test period). This log keeps its own numbering; the other integration's D-038 to D-041 are not part of this version and remain in its history.
+- **Evidence:** this is the version whose outputs the dashboard shows, tested end to end: 360 backend tests pass (4 skipped: the raw CSVs are not on this machine) and 74 browser tests pass on desktop, tablet and mobile. The other integration's report (`docs/model_evaluation.md` at `72b6661`) gives its statistical detector better development figures on the labelled window (precision 0.853, recall 0.935, F1 0.892, against 0.947, 0.581 and 0.720 for V1 with the forest fit before the window). Its development inspected that window, its outputs differ everywhere (57 flagged test days, 26 test incidents), and they were not tested with this dashboard.
+- **Would change if:** the team adopts the statistical detector. A plain merge will not bring it back, because `72b6661` is recorded as merged: revert `44b5bb8` or restore its files, rerun the pipeline and the forecast, update the docs and this log, and re-test the dashboard.

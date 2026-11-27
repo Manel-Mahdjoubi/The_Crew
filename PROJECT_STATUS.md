@@ -33,7 +33,7 @@ the demo preparation have not started.
 | E3 prioritization | Status per split (frozen-reference recovery), transaction estimates, 4 components, weighted priority, strict per-split rank, owner, action, reasons; `incident_priority.csv` (test rank 1: INC-032, active interruption at MER-6434) | `backend/incidents/{prioritization,build_priorities}.py`, D-025–D-029 |
 | Pipeline | 5 stages, `python backend/pipeline.py`; outputs reproduce byte-identically | `backend/pipeline.py` |
 | Tests | **360 passing, 4 skipped** (`pytest backend/tests`, 1 warning); **74 browser tests** passing (`npx playwright test` in `frontend/`: desktop, tablet, mobile) | `backend/tests/`, `frontend/tests/e2e/` |
-| Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, forecast evaluation, decision log (40 entries), `CLAUDE.md`, this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
+| Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, forecast evaluation, decision log (41 entries), `CONTRIBUTING.md` (working guide), this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
 
 ## Session log — 2026-11-27
 
@@ -44,7 +44,7 @@ the demo preparation have not started.
 3. **Anomaly API** (`9cd3859`): two endpoints following the API plug-in pattern; 51 tests.
 4. **E4 incident correlation** (`9def8c8`): evidence, grouping rules, entry point, two outputs, contract §4/§4b, D-020–D-024; 97 tests.
 5. **E3 prioritization** (`2d1a121`): status, recovery, estimates, components, ranking, owner, action, reasons, pipeline stage 5, contract §4c, D-025–D-029; 59 tests.
-6. **Project memory docs** (`1f78478`): `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md`.
+6. **Project memory docs** (`1f78478`): `CLAUDE.md` (now `CONTRIBUTING.md`), `PROJECT_STATUS.md`, `docs/DECISIONS.md`.
 7. **Incident API** (`dbb66ee`): `/api/incidents` and `/api/incidents/{id}` over the existing E3/E4 files (no output schema changed); 45 tests; contracts §5.
 
 Environment: FastAPI 0.165 and uvicorn 0.54 installed into the Anaconda base Python (no project virtualenv exists).
@@ -58,7 +58,7 @@ Frontend tooling (outside the repo): the `frontend-design` plugin (user scope) a
 | `9cd3859` anomaly API | `backend/api/main.py` (2 lines), `backend/api/outputs/{__init__,anomalies}.py`, `backend/api/routes/anomalies.py`, `backend/api/schemas_anomalies.py`, `backend/tests/test_api_anomalies.py`, `backend/api/README.md`, `README.md` |
 | `9def8c8` E4 | `backend/incidents/{evidence,correlation,build_incidents}.py`, `backend/tests/test_{incident_evidence,incident_correlation,build_incidents}.py`, `outputs/{incidents,incident_members}.csv`, `backend/incidents/README.md`, `outputs/README.md`, `docs/contracts.md`, `docs/decision_log.md`, `README.md` |
 | `2d1a121` E3 | `backend/incidents/{prioritization,build_priorities}.py`, `backend/tests/test_{incident_prioritization,build_priorities}.py`, `outputs/incident_priority.csv`, `backend/pipeline.py` (1 line), `docs/contracts.md`, `docs/decision_log.md`, `backend/incidents/README.md`, `outputs/README.md`, `README.md` |
-| `1f78478` docs | `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` |
+| `1f78478` docs | `CLAUDE.md` (now `CONTRIBUTING.md`), `PROJECT_STATUS.md`, `docs/DECISIONS.md` |
 | `dbb66ee` incident API | `backend/api/main.py` (router registration), `backend/api/outputs/incidents.py`, `backend/api/routes/incidents.py`, `backend/api/schemas_incidents.py`, `backend/tests/test_api_incidents.py`, `backend/api/README.md`, `docs/contracts.md`, `README.md` |
 
 Not changed this session: the detection model and its outputs, data preparation, `data/processed/`, the teammate's data API modules.
@@ -143,7 +143,7 @@ email stage are gone, and the API is read-only again. Manel's own branch still h
 | D1 Working web platform | ✅ backend, full API and frontend (all pages, forecast, SATIM look, notification centre), on `main` |
 | D2 AI engine | ✅ model, alternative tried, validation report (limitations above) |
 | D3 Source code and predictions | ✅ pipeline, README, `y_pred_anomalies.csv` (on `main`) |
-| D4 Technical documentation | 🟡 contracts and decision log (40 entries, ≥ 8 required) current; architecture outdated |
+| D4 Technical documentation | 🟡 contracts and decision log (41 entries, ≥ 8 required) current; architecture outdated |
 | D5 Business pack B1–B4 | ❌ not started |
 | D6 Final demonstration | ❌ not started |
 | Extensions (E1 + E3 + E4) | ✅ all three on `main` |

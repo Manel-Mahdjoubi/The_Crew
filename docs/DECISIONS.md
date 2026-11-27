@@ -13,10 +13,11 @@ Marks: **provisional** = a starting value, not validated or officially agreed.
 | Choice | Reason / source | Status |
 |---|---|---|
 | Python + pandas + NumPy | Data volume is small (about 33k transactions); every stage is a pandas script | In use; no dedicated entry (recommended in `docs/reference/project_brief.md` §8) |
-| scikit-learn (Isolation Forest; Random Forest tried) | Unsupervised S5 catch-all; supervised model rejected | D-014, D-015 |
+| scikit-learn | Isolation Forest (the detector's S5 check); Random Forest (detector) and gradient boosting (forecast) tried and rejected | D-014, D-015, D-036 |
 | FastAPI + uvicorn | Read-only JSON API with typed response models and automatic `/docs` | In use (teammate's API); stack choice **not recorded**, storage choice is D-018 |
 | pytest (+ httpx for the API test client) | One test file per module | In use; **not recorded** |
-| React + Vite (port 5173) | Planned frontend | **Not implemented, not recorded**; only `frontend/README.md` and the API's CORS default mention it |
+| React + TypeScript + Vite (port 5173), TanStack Query, Recharts, Tailwind | The dashboard; every page reads the API only | In use; stack **not recorded**; product decisions D-037, D-039 |
+| Playwright (local Chrome) | End-to-end tests on desktop, tablet and mobile against the real API | In use; **not recorded** |
 | No database | CSV files between stages; API loads them into memory | D-013, D-018 |
 
 ## Data
@@ -50,6 +51,7 @@ Marks: **provisional** = a starting value, not validated or officially agreed.
 | Supervised Random Forest tried and rejected (no positive labels before the window) | D-015 |
 | Statistical fixes from the leakage test (std floor, 14-day rejection gate, fallback restriction) | D-016 |
 | Criticality bands on the score — **provisional, pending B1** | D-017 |
+| `main` ships V1; the statistical detector of the other integration (`feature/final-integration`) is not adopted | D-041 |
 
 ## Incidents (E4) and prioritization (E3)
 
@@ -84,6 +86,7 @@ Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that bran
 | Decision | Entry |
 |---|---|
 | SATIM logo and red for identity and actions; charts neutral, teal only for the normal level; no internal codes on screen; problem types counted by incident; holidays served by `/api/filters` | D-039 |
+| Notification centre (bell, history page, read state kept in the browser) kept; email alerts removed | D-040 |
 
 ## API
 
@@ -91,14 +94,15 @@ Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that bran
 |---|---|
 | In-memory pandas over the processed files; model outputs added as plug-in modules | D-018, `backend/api/README.md` |
 | Anomaly endpoints: defaults `split=test`, `is_anomaly=1`; `channel` rejected; missing file → empty/404, invalid file → 500 | **Not recorded**; documented in `backend/api/README.md` and `docs/contracts.md` §5 |
-| Incident endpoints | Planned in `docs/contracts.md` §5, not implemented |
+| Incident endpoints (`/api/incidents`, `/api/incidents/{id}`) | Implemented; documented in `docs/contracts.md` §5 and `backend/api/README.md`; **not recorded** |
+| Forecast endpoints (`/api/forecast`, `/api/forecast/merchants`, `/api/forecast/backtest`) | D-037 |
 | Email alerts (manual send, preview, optional automatic stage): added, then **removed** at the user's request because they did not work properly; the API is read-only again (GET only) and the notification centre stays | D-038, superseded by D-040 |
 
 ## Integration and workflow (2026-11-27)
 
 | Decision | Entry / source |
 |---|---|
-| Integrate on `feature/backend-api` (model + data API + anomaly API + E4 + E3) and open the PR to `main` from it | **Not recorded**; see `PROJECT_STATUS.md` |
+| Final version integrated on `feature/forecast-integration` and pushed to `main` (an `ours` merge, then a fast-forward; never a force-push), replacing the other integration | D-041 |
 | Merge teammates' branches with `--no-ff` (their commits kept unchanged); never rebase or force-push shared work | **Not recorded** |
 | Install FastAPI and uvicorn into the existing Python (Anaconda base); no project virtualenv | **Not recorded**; environment choice, `backend/requirements.txt` unchanged |
 | E4 output check forbids the word "confirmed"; texts say "verified" instead of weakening the check | D-026 (wording), `correlation.FORBIDDEN_WORDS` |
@@ -107,7 +111,8 @@ Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that bran
 
 - **D-019** (explanation templates, `backend/explanations/`) is merged but **not connected** to the detection
   pipeline: `predict.py` still uses `backend/detection/explanations.py`. Connecting it is a separate, undecided task.
-- Holiday handling: one Algerian holiday is hard-coded in `backend/detection/features.py`; no decision entry
-  and no cited source.
-- Frontend stack, business rules (B1–B4), real SATIM roles and recovery criteria: not decided.
+- Holiday handling: the detector still hard-codes 1 Nov in `backend/detection/features.py` (no cited source);
+  the forecast and the dashboard use the cited calendar (D-033, D-039).
+- Business rules (B1–B4), real SATIM roles and recovery criteria: not decided.
+- Which detector to present: V1 ships (D-041); adopting the statistical detector is a team decision.
 - Every contract section except §1 and §3 is still awaiting team agreement.

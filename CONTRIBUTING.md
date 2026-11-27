@@ -1,4 +1,4 @@
-# CLAUDE.md — working guide for this repository
+# Contributing — working guide for this repository
 
 SATIM Payment Anomaly Intelligence (TechnoCraft 2026, ENSIA × SATIM), team "The Crew".
 A locally runnable platform that monitors merchants' daily electronic-payment
@@ -75,10 +75,11 @@ git diff --check                               # before every commit
 ## Keeping the project consistent
 
 - Change a CSV column or API field → update `docs/contracts.md` in the same change.
-- Make a real design decision → append the next `D-xxx` to `docs/decision_log.md` (D-019 is reserved by the
-  unmerged `feature/explanations` branch), then add a line to `docs/DECISIONS.md`.
+- Make a real design decision → append the next free `D-xxx` to `docs/decision_log.md` (look at the last entry
+  first; the log is append-only, so a change to an old entry is a dated note under it), then add a line to
+  `docs/DECISIONS.md`.
 - Finish, start or break something → update `PROJECT_STATUS.md`.
 - Before reporting work as done: `pytest backend/tests`, `python backend/pipeline.py`, `git diff --check`,
   and confirm committed outputs you did not intend to change are byte-identical.
-- Git: the user is a Git beginner. Explain Git steps, show them first, and wait for approval before
-  staging, committing, merging, pushing or switching branches. Never force-push, never push `main`.
+- Git: show the Git steps and get approval before staging, committing, merging, pushing or switching
+  branches. Never force-push; never push `main` without an explicit request.
