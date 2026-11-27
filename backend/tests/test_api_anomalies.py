@@ -214,6 +214,42 @@ def test_bad_parameters_return_400(client, url):
     assert "detail" in get(client, url, status=400)
 
 
+def test_s5_filters_return_an_empty_page_when_the_file_has_no_s5_rows(tmp_path, model):
+    """
+    Regression: the Anomalies page offers "Atypical pattern" (ATYPICAL_PATTERN, the S5 type).
+    A detector that raised no S5 alert used to make that filter an HTTP 400, because only
+    values present in the file were accepted. A known taxonomy type must give 200 + empty.
+    The file is the real output with any S5 row removed, so this holds whatever the detector.
+    """
+    no_s5 = model[(model["signal"].fillna("") != "S5") & (model["anomaly_type"] != "ATYPICAL_PATTERN")]
+    no_s5.to_csv(tmp_path / "anomalies.csv", index=False)
+    local = app_with_outputs(tmp_path)
+    reference = get(local, "/api/anomalies?split=all&is_anomaly=all")
+    for url in ["/api/anomalies?anomaly_type=ATYPICAL_PATTERN",
+                "/api/anomalies?anomaly_type=ATYPICAL_PATTERN&split=all&is_anomaly=all",
+                "/api/anomalies?signal=S5&split=all",
+                "/api/anomalies?signal=S5&anomaly_type=ATYPICAL_PATTERN&split=all&is_anomaly=all"]:
+        body = get(local, url)
+        assert body["items"] == [] and body["total"] == 0, url
+        assert set(body) == set(reference), "the response structure must not change"
+    # every other filter keeps its behaviour: a truly unknown type is still refused ...
+    assert "unknown anomaly_type" in get(local, "/api/anomalies?anomaly_type=NOT_A_TYPE", status=400)["detail"]
+    # ... and a type present in the file still filters exactly as before
+    present = no_s5.loc[no_s5["is_anomaly"] == 1, "anomaly_type"].iloc[0]
+    _, total = get_all(local, f"/api/anomalies?anomaly_type={present}&split=all")
+    assert total == int(((no_s5["anomaly_type"] == present) & (no_s5["is_anomaly"] == 1)).sum())
+
+
+def test_s5_filter_still_returns_s5_rows_when_they_exist(v1_baseline_outputs):
+    """With a genuine detector output that has S5 rows (the V1 baseline), the filter returns them."""
+    baseline = pd.read_csv(v1_baseline_outputs / "anomalies.csv", dtype={"merchant_id": str, "date": str})
+    expected = int(((baseline["anomaly_type"] == "ATYPICAL_PATTERN") & (baseline["is_anomaly"] == 1)).sum())
+    assert expected > 0
+    items, total = get_all(app_with_outputs(v1_baseline_outputs),
+                           "/api/anomalies?anomaly_type=ATYPICAL_PATTERN&split=all")
+    assert total == expected and {i["signal"] for i in items} == {"S5"}
+
+
 # --- missing vs invalid file ------------------------------------------------------
 
 def test_missing_file_gives_empty_list_and_404(tmp_path):

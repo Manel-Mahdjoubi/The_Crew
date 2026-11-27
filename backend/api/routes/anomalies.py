@@ -54,8 +54,17 @@ def _bad(message):
     raise HTTPException(status_code=400, detail=message)
 
 
-def _check_known(value, frame, column):
-    if value is not None and frame is not None and value not in set(frame[column]):
+#: The anomaly taxonomy the detectors can emit (one type per signal S1-S5, plus NORMAL). A known
+#: type is a valid filter even when the current file has no row of it -- e.g. ATYPICAL_PATTERN,
+#: the S5 type, when the detector raised no S5 alert -- so it returns an empty page (HTTP 200),
+#: exactly like `signal=S5`. Only a value outside this list and absent from the file is a 400.
+KNOWN_ANOMALY_TYPES = frozenset({"NORMAL", "DROP_VOLUME", "ATYPICAL_SURGE", "SPIKE_AMOUNT",
+                                 "SPIKE_DECLINED", "INTERRUPTION", "ATYPICAL_PATTERN"})
+
+
+def _check_known(value, frame, column, always_known=frozenset()):
+    if value is not None and frame is not None and value not in always_known \
+            and value not in set(frame[column]):
         _bad(f"unknown {column} '{value}'; values in the file: {sorted(frame[column].unique())}")
 
 
@@ -82,7 +91,7 @@ def list_anomalies(
     if channel is not None:
         _bad("channel is not supported here: anomalies are scored per merchant-day across all channels")
     filters = validate(store, merchant_id, start_date, end_date, category)
-    _check_known(anomaly_type, frame, "anomaly_type")
+    _check_known(anomaly_type, frame, "anomaly_type", KNOWN_ANOMALY_TYPES)
     _check_known(criticality, frame, "criticality")
     if frame is None:
         return page([], 0, limit, offset) | {"note": NOTE}

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend" / "incidents"))
 
 import build_priorities as B  # noqa: E402
-from prioritization import OWNERS, PRIORITY_COLUMNS, STATUSES  # noqa: E402
+from prioritization import OWNERS, PRIORITY_COLUMNS, STATUSES, needs_positive_reference  # noqa: E402
 
 OUTPUTS = ROOT / "outputs"
 PROCESSED = ROOT / "data" / "processed"
@@ -122,13 +122,28 @@ def test_open_incidents_get_higher_urgency(built):
     assert by_status.get("active", 100) > by_status.get("recovering", 0) > by_status.get("resolved", -1)
 
 
-def test_missing_references_are_never_reported_as_recovered(built):
-    _, priority, _, _ = built
-    missing = priority[priority["frozen_reference"].isna() & (priority["recovery_indicator"] != "model_flag")
-                       & ~priority["status"].isin(["detected", "active"])]
-    assert len(missing) > 0
+@pytest.mark.parametrize("source", ["current", "v1_baseline"])
+def test_missing_references_are_never_reported_as_recovered(built, source, request):
+    """
+    Run on two genuine detector outputs: the current outputs/ (whose detector never flags a
+    merchant with under a week of history, so no reference is missing) and the V1 baseline's
+    output through the same, unchanged E4 and E3 (conftest.py), where references are missing.
+    """
+    if source == "current":
+        _, priority, _, _ = built
+    else:
+        priority = pd.read_csv(request.getfixturevalue("v1_baseline_outputs") / B.PRIORITY_FILE)
+    closed = ~priority["status"].isin(["detected", "active"]) & (priority["recovery_indicator"] != "model_flag")
+    positive = priority["recovery_indicator"].map(needs_positive_reference).astype(bool)
+    no_reference = priority["frozen_reference"].isna() | (positive & (priority["frozen_reference"] <= 0))
+    cannot_verify = priority["status_reason"].fillna("").str.startswith("Recovery cannot be verified")
+    # Exactly the closed incidents without a usable reference are "recovering, cannot be verified":
+    # never resolved, and the wording is never used for an incident that has a reference.
+    assert (cannot_verify == (closed & no_reference)).all()
+    missing = priority[closed & no_reference]
     assert (missing["status"] == "recovering").all()
-    assert missing["status_reason"].str.startswith("Recovery cannot be verified").all()
+    if source == "v1_baseline":
+        assert len(missing) > 0, "the V1 baseline output must exercise missing references on real data"
 
 
 def test_priority_score_is_the_weighted_sum_and_reasons_explain_it(built):
