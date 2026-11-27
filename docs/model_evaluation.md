@@ -19,6 +19,8 @@ Every figure in section 3 is therefore **development evidence, not a generalizat
 | Labelled window (evaluation) | 2026-10-17 to 2026-10-24 | 280 | 31 | measuring both models; nothing fitted |
 | Test period | 2026-10-25 to 2026-11-13 | 711 | none exist | description only |
 
+Labels: `data/processed/clean_train_labels.csv` (the cleaned copy of the official `y_train_labels.csv`; the script stops if the merchant-day file's copy of the labels ever differs). The split is chronological, never random: everything is fitted on the earlier window and measured on the later one. There is a single evaluation split because every labelled anomaly falls in one 8-day window; any earlier split would contain no positive label to measure against, and a random split would let later days inform earlier ones.
+
 Both models are scored by the same functions in this script, on the same rows. An episode is a run of consecutive flagged (or labelled) days of one merchant; a predicted episode counts as correct if it touches a labelled anomalous day. The specification caps the score when held-out *episode* precision is below 0.40.
 
 V1 is shown twice: as it shipped (its forest was fit on every training day not labelled anomalous, so its labelled-window figures are partly in-sample) and with the forest fit on region A only (the protocol of V1's own report). Both use V1's threshold of 95.
@@ -49,6 +51,19 @@ Recall by labelled type:
 | ATYPICAL_SURGE | 4/4 | 3/4 | 4/4 |
 
 **The trade-off, stated plainly.** Against V1 as shipped, the production detector raises recall from 0.613 to 0.935 and drop-day recall from 1/11 to 9/11, while day precision falls from 0.905 to 0.853 and episode precision from 0.875 to 0.667. This is accepted because a missed outage is the costlier error for an operations team (V1 missed most of two drop episodes), because the production detector's alert level is set on a period with no labels instead of on the window it is measured on, and because episode precision stays above the specification's 0.40 floor. With this sample the precision difference is not statistically clear: the intervals overlap.
+
+Precision-recall ranking of the production detector's score on the labelled window (the same days, flagged at different score cut-offs; for transparency only: the alert level is fixed at 95 and is not chosen from this table). Above 95 the score is compressed, so cut-offs there separate few days.
+
+| Score cut-off | TP / FP / FN | Precision | Recall | F1 | False-positive rate |
+|---|---|---|---|---|---|
+| 50 | 30 / 45 / 1 | 0.400 | 0.968 | 0.566 | 0.1807 |
+| 60 | 29 / 21 / 2 | 0.580 | 0.935 | 0.716 | 0.0843 |
+| 70 | 29 / 14 / 2 | 0.674 | 0.935 | 0.784 | 0.0562 |
+| 80 | 29 / 9 / 2 | 0.763 | 0.935 | 0.841 | 0.0361 |
+| 90 | 29 / 7 / 2 | 0.806 | 0.935 | 0.866 | 0.0281 |
+| 95 (alert level) | 29 / 5 / 2 | 0.853 | 0.935 | 0.892 | 0.0201 |
+| 97.5 | 23 / 0 / 8 | 1.000 | 0.742 | 0.852 | 0.0000 |
+| 99 | 12 / 0 / 19 | 1.000 | 0.387 | 0.558 | 0.0000 |
 
 Labelled-window errors of the production detector:
 
@@ -121,11 +136,22 @@ Measured with the same functions on the same windows.
 - **Contactless 2,500 rule:** not in the specification; most contactless transactions exceed it, so it flags about half of all merchant-days. Recorded as an open question for SATIM (D-039).
 - **Supervised Random Forest (D-015):** region A holds 0 positive labels in 1610 rows: the classifier fits but learns a single class (normal) and can never score a day as anomalous. A supervised model trained only on earlier days has nothing to learn from on this data. (D-015 says it "cannot be fit"; with the installed scikit-learn it fits without error but is degenerate, which leads to the same conclusion.)
 
-## 7. Limitations
+## 7. What this evaluation cannot tell you
+
+Supervised evaluation on `clean_train_labels.csv` measures only the situations present in the labelled window. It cannot establish how the detector performs on these test-period situations:
+
+- **Public holidays.** The labelled window contains no cited public holiday; the test period contains 2026-11-01. The holiday adjustment is therefore untested against labels, and a real outage on a holiday could be partly absorbed by it.
+- **New merchants.** 0 labelled-window merchant-days have fewer than 7 days of history, so the new-merchant rule is never exercised by a label; merchant(s) seen only in the test period: MER-6060.
+- **Gradual drift.** The labelled window covers 8 consecutive days at the end of 54 days of history. A slow change over weeks cannot appear in it, and a 28-day reference can follow a slow drift instead of flagging it.
+- **Multi-merchant systemic outages.** The labelled anomalies are 7 single-merchant episodes; at most 2 merchant(s) share a labelled anomaly type on the same day, so no labelled event affects many merchants at once. In the test period the detector flags 14 merchants with the same type (SPIKE_DECLINED) on 2026-11-05; how well such events are detected is not measured by any label.
+
+**Held-out test condition.** No test-period ground truth exists in this repository (the test files are the empty submission template and our own predictions), so episode precision on the held-out test set (the specification caps the score below 0.40) cannot be computed here. It will be known only from the organisers' scoring, and their episode definition may differ from ours. The labelled-window episode precision (0.667, 95% interval [0.39, 0.86]) is not a substitute; its lower bound is below 0.40.
+
+## 8. Limitations
 
 - No labelled hold-out (section 1): one window, few episodes, overlapping intervals.
 - Region A contains unlabelled real events, so its alert rate is an upper bound on false alerts.
 - The S4 threshold is declared, not measured; the per-test budgets add up.
 - The pooled weekday factor fits some merchants poorly; only one public holiday is in the data.
 - A network-wide event (for example a channel-wide decline day) gives one alert per merchant; grouping them is E4's job (`outputs/incidents.csv`).
-- Unseen anomaly types, new merchants and gradual drift cannot be evaluated without new labels.
+- Unseen anomaly types cannot be evaluated without new labels; holidays, new merchants, gradual drift and multi-merchant outages are covered in section 7.

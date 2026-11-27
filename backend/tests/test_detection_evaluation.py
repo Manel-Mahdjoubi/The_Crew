@@ -182,3 +182,42 @@ def test_report_states_its_limits_and_uses_no_forbidden_wording(ev):
         rows = [line for line in block.splitlines() if line.startswith("|")]
         if rows:
             assert len({line.count("|") for line in rows}) == 1, rows[0]
+
+
+# --- specification wording: labels, ranking, and what the evaluation cannot capture -------------
+
+@needs_data
+def test_labels_are_clean_train_labels_and_match_the_merchant_day_copy():
+    labels = EV.load_labels()
+    clean = pd.read_csv(PROCESSED / "clean_train_labels.csv", dtype=KEYS)
+    assert EV.LABELS_FILE == "clean_train_labels.csv"
+    assert len(labels) == len(clean)
+    merged = labels.merge(clean, on=["merchant_id", "date"], validate="one_to_one")
+    assert (merged["label"] == merged["is_anomaly"]).all() and (merged["label_type"] == merged["anomaly_type"]).all()
+
+
+def test_precision_recall_table_is_a_ranking():
+    window = pd.DataFrame({"label": [1, 1, 0, 0, 1], "score": [99.0, 96.0, 97.0, 10.0, 60.0]})
+    rows = EV.precision_recall_table(window, (50.0, 95.0, 98.0))
+    recalls = [r["recall"] for _, r in rows]
+    assert recalls == sorted(recalls, reverse=True), "recall cannot rise as the cut-off rises"
+    assert [r["tp"] + r["fn"] for _, r in rows] == [3, 3, 3]
+
+
+@needs_data
+def test_precision_recall_row_at_the_alert_level_matches_the_main_result(ev):
+    at_alert = dict(ev["pr_table"])[95.0]
+    main = ev["results"]["Production statistical detector"]["window"]
+    assert (at_alert["tp"], at_alert["fp"], at_alert["fn"]) == (main["tp"], main["fp"], main["fn"])
+
+
+@needs_data
+def test_report_states_what_supervised_evaluation_cannot_capture(ev):
+    text = EV.render_report(ev)
+    section = text.split("## 7. What this evaluation cannot tell you")[1].split("## 8.")[0]
+    for topic in ("Public holidays", "New merchants", "Gradual drift", "Multi-merchant systemic outages"):
+        assert topic in section, topic
+    assert "cannot be computed here" in section and "not a substitute" in section
+    assert "clean_train_labels.csv" in text and "chronological" in text
+    facts = ev["blind_spots"]
+    assert facts["test_holidays"] and not facts["window_holidays"], "the facts the section rests on changed"

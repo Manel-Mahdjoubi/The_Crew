@@ -58,6 +58,10 @@ TYPES = ["DROP_VOLUME", "INTERRUPTION", "SPIKE_DECLINED", "SPIKE_AMOUNT", "ATYPI
 PRECISION_FLOOR = 0.40
 #: Sensitivity only (never used to choose the shipped value, which is C.ALERT_BUDGET).
 SENSITIVITY_BUDGETS = (0.0025, 0.005, 0.01)
+#: Score cut-offs for the precision-recall table (reporting only; the alert score is fixed at 95).
+PR_THRESHOLDS = (50.0, 60.0, 70.0, 80.0, 90.0, 95.0, 97.5, 99.0)
+#: The validation labels (spec: "validation splits over clean_train_labels.csv").
+LABELS_FILE = "clean_train_labels.csv"
 #: The rejected contactless rule, re-measured here so the report can show why.
 CONTACTLESS_CHANNEL = "Contactless / NFC"
 CONTACTLESS_LIMIT = 2500.0
@@ -155,9 +159,57 @@ def evaluate_window(frame, flag_column="flag", score_column="score"):
 # ---------------------------------------------------------------------------
 
 def load_labels():
-    labels = pd.read_csv(PROCESSED / "train_merchant_day.csv", dtype={"merchant_id": str, "date": str},
-                         usecols=KEYS + ["is_anomaly", "anomaly_type"])
+    """
+    The validation labels: data/processed/clean_train_labels.csv (the cleaned copy of the official
+    y_train_labels.csv). The merchant-day file carries the same two columns; they must agree exactly,
+    or the evaluation stops rather than measure against the wrong labels.
+    """
+    columns = KEYS + ["is_anomaly", "anomaly_type"]
+    labels = pd.read_csv(PROCESSED / LABELS_FILE, dtype={"merchant_id": str, "date": str}, usecols=columns)
+    copy = pd.read_csv(PROCESSED / "train_merchant_day.csv", dtype={"merchant_id": str, "date": str},
+                       usecols=columns)
+    joined = labels.merge(copy, on=KEYS, how="outer", suffixes=("", "_md"), indicator=True)
+    if (joined["_merge"] != "both").any() or not (
+            (joined["is_anomaly"] == joined["is_anomaly_md"]).all()
+            and (joined["anomaly_type"] == joined["anomaly_type_md"]).all()):
+        raise ValueError(f"{LABELS_FILE} and train_merchant_day.csv disagree on the labels")
     return labels.rename(columns={"is_anomaly": "label", "anomaly_type": "label_type"})
+
+
+def precision_recall_table(window, thresholds=None):
+    """Precision and recall of one model at several score cut-offs (ranking view; nothing is chosen from it)."""
+    rows = []
+    for cut in thresholds or PR_THRESHOLDS:
+        rows.append((cut, confusion(window["label"], (window["score"] >= cut).astype(int))))
+    return rows
+
+
+def blind_spot_facts(labels, train_md, test_md, production, in_window):
+    """
+    Facts about what the labelled window contains, compared with the test period, for the section
+    "What this evaluation cannot tell you". Computed from the data and the cited holiday calendar.
+    """
+    is_holiday = P.load_holiday_calendar()
+    window = labels[in_window(labels)]
+    positives = window[window["label"] == 1]
+    history = train_md.set_index(KEYS)["history_days"]
+    window_short = int(sum(history.get((m, d), 0) < R.MIN_OWN_DAYS
+                           for m, d in zip(window["merchant_id"], window["date"])))
+    test_flags = production[(production["split"] == "test") & (production["flag"] == 1)]
+    same_day_same_type = test_flags.groupby(["date", "type"])["merchant_id"].nunique()
+    largest = (same_day_same_type.idxmax(), int(same_day_same_type.max())) if len(same_day_same_type) else (None, 0)
+    labelled_same = positives.groupby(["date", "label_type"])["merchant_id"].nunique()
+    return {
+        "window_days": int(window["date"].nunique()),
+        "history_days": int(labels["date"].nunique()),
+        "window_holidays": sorted(d for d in window["date"].unique() if is_holiday(d)),
+        "test_holidays": sorted(d for d in test_md["date"].unique() if is_holiday(d)),
+        "window_short_history_rows": window_short,
+        "test_only_merchants": sorted(set(test_md["merchant_id"]) - set(labels["merchant_id"])),
+        "labelled_episodes": int(positives["merchant_id"].nunique()),
+        "labelled_max_same_day_same_type": int(labelled_same.max()) if len(labelled_same) else 0,
+        "test_largest_same_day_same_type": largest,
+    }
 
 
 def production_frame(train, test):
@@ -332,6 +384,8 @@ def run_evaluation():
                             test.loc[test["is_public_holiday"] == 1].groupby("date")["holiday_factor"].first().items()},
         "results": results, "alternatives": alternatives,
         "sensitivity": budget_sensitivity(train, labels, in_window, in_region_a),
+        "pr_table": precision_recall_table(window_frame(production)),
+        "blind_spots": blind_spot_facts(labels, train_md, test_md, production, in_window),
         "random_forest": random_forest_check(),
         "perturbation": {delta: perturbation_flips(test["is_anomaly_pred"].to_numpy(), train_md, test_md, delta)
                          for delta in (-1, 1)},
@@ -394,6 +448,14 @@ def render_report(ev):
         f"{w['labelled_positives']} | measuring both models; nothing fitted |",
         f"| Test period | {w['test'][0]} to {w['test'][1]} | {w['test_rows']} | none exist | description only |",
         "",
+        f"Labels: `data/processed/{LABELS_FILE}` (the cleaned copy of the official `y_train_labels.csv`; the "
+        "script stops if the merchant-day file's copy of the labels ever differs). The split is chronological, "
+        "never random: everything is fitted on the earlier window and measured on the later one. There is a "
+        f"single evaluation split because every labelled anomaly falls in one {ev['blind_spots']['window_days']}-day "
+        "window; any earlier split "
+        "would contain no positive label to measure against, and a random split would let later days inform "
+        "earlier ones.",
+        "",
         "Both models are scored by the same functions in this script, on the same rows. An episode is a run of "
         "consecutive flagged (or labelled) days of one merchant; a predicted episode counts as correct if it "
         f"touches a labelled anomalous day. The specification caps the score when held-out *episode* precision "
@@ -442,6 +504,16 @@ def render_report(ev):
         "production detector's alert level is set on a period with no labels instead of on the window it is "
         f"measured on, and because episode precision stays above the specification's {PRECISION_FLOOR:.2f} "
         "floor. With this sample the precision difference is not statistically clear: the intervals overlap.",
+        "",
+        "Precision-recall ranking of the production detector's score on the labelled window (the same days, "
+        "flagged at different score cut-offs; for transparency only: the alert level is fixed at 95 and is not "
+        "chosen from this table). Above 95 the score is compressed, so cut-offs there separate few days.",
+        "",
+        "| Score cut-off | TP / FP / FN | Precision | Recall | F1 | False-positive rate |",
+        "|---|---|---|---|---|---|",
+        *[f"| {cut:g}{' (alert level)' if cut == C.ALERT_SCORE else ''} | {r['tp']} / {r['fp']} / {r['fn']} | "
+          f"{_p(r['precision'])} | {_p(r['recall'])} | {_p(r['f1'])} | {_p(r['fpr'], 4)} |"
+          for cut, r in ev["pr_table"]],
         "",
         "Labelled-window errors of the production detector:",
         "",
@@ -547,7 +619,8 @@ def render_report(ev):
         "(D-015 says it \"cannot be fit\"; with the installed scikit-learn it fits without error but is "
         "degenerate, which leads to the same conclusion.)",
         "",
-        "## 7. Limitations",
+        *blind_spot_section(ev, new),
+        "## 8. Limitations",
         "",
         "- No labelled hold-out (section 1): one window, few episodes, overlapping intervals.",
         "- Region A contains unlabelled real events, so its alert rate is an upper bound on false alerts.",
@@ -555,9 +628,53 @@ def render_report(ev):
         "- The pooled weekday factor fits some merchants poorly; only one public holiday is in the data.",
         "- A network-wide event (for example a channel-wide decline day) gives one alert per merchant; grouping "
         "them is E4's job (`outputs/incidents.csv`).",
-        "- Unseen anomaly types, new merchants and gradual drift cannot be evaluated without new labels.",
+        "- Unseen anomaly types cannot be evaluated without new labels; holidays, new merchants, gradual drift and "
+        "multi-merchant outages are covered in section 7.",
     ]
     return "\n".join(lines) + "\n"
+
+
+def blind_spot_section(ev, production_window):
+    """Section 7: what supervised evaluation on the training labels cannot establish for the test period."""
+    b = ev["blind_spots"]
+    low, high = production_window["episode_precision_ci"]
+    test_holidays = ", ".join(b["test_holidays"]) or "none"
+    window_holidays = ", ".join(b["window_holidays"]) or "none"
+    test_only = ", ".join(b["test_only_merchants"]) or "none"
+    (event_day, event_type), event_merchants = (b["test_largest_same_day_same_type"][0] or (None, None),
+                                                b["test_largest_same_day_same_type"][1])
+    floor_side = "below" if low < PRECISION_FLOOR else "above"
+    return [
+        "## 7. What this evaluation cannot tell you",
+        "",
+        f"Supervised evaluation on `{LABELS_FILE}` measures only the situations present in the labelled window. "
+        "It cannot establish how the detector performs on these test-period situations:",
+        "",
+        f"- **Public holidays.** The labelled window contains "
+        + (f"the cited public holiday(s) {window_holidays}" if b["window_holidays"] else "no cited public holiday")
+        + f"; the test period contains {test_holidays}. The holiday adjustment is therefore "
+        "untested against labels, and a real outage on a holiday could be partly absorbed by it.",
+        f"- **New merchants.** {b['window_short_history_rows']} labelled-window merchant-days have fewer than "
+        f"{R.MIN_OWN_DAYS} days of history, so the new-merchant rule is never exercised by a label; merchant(s) "
+        f"seen only in the test period: {test_only}.",
+        f"- **Gradual drift.** The labelled window covers {b['window_days']} consecutive days at the end of "
+        f"{b['history_days']} days of history. A slow change over weeks cannot appear in it, and a 28-day "
+        "reference can follow a slow drift instead of flagging it.",
+        f"- **Multi-merchant systemic outages.** The labelled anomalies are {b['labelled_episodes']} single-merchant "
+        f"episodes; at most {b['labelled_max_same_day_same_type']} merchant(s) share a labelled anomaly type on the "
+        "same day, so no labelled event affects many merchants at once. In the test "
+        + (f"period the detector flags {event_merchants} merchants with the same type ({event_type}) on {event_day}; "
+           if event_day else "period no such cluster is flagged; ")
+        + "how well such events are detected is not measured by any label.",
+        "",
+        f"**Held-out test condition.** No test-period ground truth exists in this repository (the test files are "
+        f"the empty submission template and our own predictions), so episode precision on the held-out test set "
+        f"(the specification caps the score below {PRECISION_FLOOR:.2f}) cannot be computed here. It will be "
+        "known only from the organisers' scoring, and their episode definition may differ from ours. The "
+        f"labelled-window episode precision ({_p(production_window['episode_precision'])}, 95% interval "
+        f"[{low:.2f}, {high:.2f}]) is not a substitute; its lower bound is {floor_side} {PRECISION_FLOOR:.2f}.",
+        "",
+    ]
 
 
 def main():
