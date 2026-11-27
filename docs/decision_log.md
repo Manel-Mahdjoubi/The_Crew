@@ -435,3 +435,16 @@ These are observations, not decisions. Decisions below refer to them.
   - A new end-to-end test fails if any page shows an internal code. Others check the problem types against the API, the pulse switch, the holiday markers, the logo and the guide.
   - Backend: 360 tests pass (4 skipped: the raw CSVs are not on this machine). End-to-end: 64 Playwright tests pass on desktop, tablet and mobile.
 - **Would change if:** SATIM provides an official palette or a vector logo (the supplied PNG is 153×113 px), or controllers prefer counts by flagged day.
+
+## D-040 — Email alerts removed; the notification centre stays
+
+- **Recorded:** 2026-11-27 18:58 +01:00
+- **Problem:** The incident email alerts (D-038) were merged into `feature/forecast-integration`, and the user reported that they did not work properly.
+- **Options:** fix them; keep them hidden; remove them.
+- **Decision:** remove the email feature from this branch, at the user's request, and keep manel's notification centre (bell, history page), which does not depend on it.
+  - **Removed:** `backend/alerts/`, the three email endpoints and the email panel on the incident page, their tests, `.env.example` and the pipeline's optional email stage.
+  - **API:** read-only again. CORS allows GET only, and the frontend's request helper is GET-only.
+  - **Kept:** D-038 stays in this log (append-only); this entry supersedes it.
+  - Manel's own branch, `feature/email-notification`, is unchanged.
+- **Evidence:** the user's report. The feature had never been configured on this machine, so no email was sent.
+- **Would change if:** the team fixes the email alerts on their branch and decides to bring them back.

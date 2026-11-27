@@ -49,7 +49,6 @@ const PAGES: { to: string; name: string; icon: LucideIcon; use: string; points: 
       "One row per incident. The arrow at the start of a row shows why it is ranked there and the first action to take.",
       <>Filter by status, type, merchant or dates. The <span className="font-medium text-ink">Possible shared</span> tab lists problems that hit several merchants on the same day.</>,
       "An incident's page shows what was detected, a timeline, the flagged days, the suggested first step, its status and its estimated size.",
-      "From an incident's page you can preview and send an email alert to the administrators set up on the server (critical and high incidents only; atypical patterns are not emailed).",
     ],
   },
   {

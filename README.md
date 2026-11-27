@@ -53,7 +53,6 @@ This runs every stage in order:
 | 4. Activity forecast (E1) | `backend/forecast/forecast.py` | `outputs/forecasts.csv`, `outputs/forecast_network.csv`, `outputs/forecast_backtest.csv`, `outputs/forecast_summary.json` | ✅ available |
 | 5. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
 | 6. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
-| 7. Email alerts (optional) | `backend/alerts/auto.py` | emails only; nothing in `outputs/` | Off unless `ALERT_AUTO_SEND=true`; first run sends nothing ([email alerts](backend/alerts/README.md)) |
 
 The pipeline stops at the first failing stage. Stages that don't exist yet
 are skipped with a message; they never produce placeholder results.
@@ -86,10 +85,6 @@ uvicorn backend.api.main:app --reload --reload-dir backend
 
 `--reload-dir backend` restarts the API when backend code changes without scanning
 `frontend/node_modules`. The API listens on `http://127.0.0.1:8000`.
-
-Email alerts (optional): copy `.env.example` to `.env`, fill in the Resend settings, and add
-`--env-file .env` to the command above. Without them everything else works and the incident page
-explains what is missing. See [backend/alerts/README.md](backend/alerts/README.md).
 
 Then open http://127.0.0.1:8000/docs to try every endpoint. The API serves
 the cleaned data (dashboard, merchants, transactions, filters), the

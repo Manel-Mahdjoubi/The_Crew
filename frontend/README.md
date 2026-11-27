@@ -43,7 +43,7 @@ a forced HTTP 500 used to test the error state.
 |---|---|---|
 | `/` | Overview: Network Pulse (transactions or rejection rate, `?pulse=rejection`, public holidays marked), open-incident queue, period KPIs, types of problems (incidents by type), critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
 | `/incidents` | Incident queue: all / possible shared / single-merchant, filters in the URL, expandable "why" | `/api/incidents` |
-| `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members, email alert (preview, send to the server's administrators) | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline), `/api/alerts/email/status`, `/api/incidents/{id}/email-alert[/preview]` |
+| `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline) |
 | `/anomalies` | Anomaly explorer with every API filter | `/api/anomalies` |
 | `/anomalies/:merchantId/:date` | One scored merchant-day and its incident | `/api/anomalies/{m}/{d}`, `/api/incidents` |
 | `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |

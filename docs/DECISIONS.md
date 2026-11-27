@@ -92,7 +92,7 @@ Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that bran
 | In-memory pandas over the processed files; model outputs added as plug-in modules | D-018, `backend/api/README.md` |
 | Anomaly endpoints: defaults `split=test`, `is_anomaly=1`; `channel` rejected; missing file → empty/404, invalid file → 500 | **Not recorded**; documented in `backend/api/README.md` and `docs/contracts.md` §5 |
 | Incident endpoints | Planned in `docs/contracts.md` §5, not implemented |
-| Email alerts: manual send (only POST endpoint, server-side recipients), preview, optional automatic stage that never emails history | D-038, `backend/alerts/README.md` |
+| Email alerts (manual send, preview, optional automatic stage): added, then **removed** at the user's request because they did not work properly; the API is read-only again (GET only) and the notification centre stays | D-038, superseded by D-040 |
 
 ## Integration and workflow (2026-11-27)
 

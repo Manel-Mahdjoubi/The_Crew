@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router";
 import { useDashboard, useIncident, useIncidents, useMerchant, usePeriods } from "../api/hooks";
 import type { DailyPoint, IncidentDetail as Detail, MerchantDay } from "../api/types";
 import { TrendChart, type TrendPoint } from "../components/TrendChart";
-import { EmailAlertPanel } from "../components/EmailAlert";
 import { PriorityBreakdown } from "../components/incident";
 import {
   CriticalityTag, Empty, ErrorState, Loading, Note, PageHeader, Panel, Provisional, SharedTag, SplitTag, Stat, StatusChip,
@@ -144,8 +143,6 @@ function Body({ inc }: { inc: Detail }) {
               Suggested owner: <span className="font-medium text-ink">{inc.suggested_owner ?? "n/a"}</span>. A descriptive role, not a confirmed SATIM team.
             </p>
           </Panel>
-
-          <EmailAlertPanel inc={inc} />
 
           <Panel id="status" title="Status and recovery" aside={`As of ${day(inc.status_as_of)}`}>
             <div className="flex items-center gap-2"><StatusChip status={inc.status} /></div>
