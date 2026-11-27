@@ -30,7 +30,7 @@ export default function App() {
           <Route path="/method" element={<Method />} />
           <Route path="*" element={
             <Empty title="This page does not exist">
-              <Link to="/" className="font-medium text-teal underline">Go to the overview</Link>
+              <Link to="/" className="font-medium text-brand-ink underline">Go to the overview</Link>
             </Empty>
           } />
         </Routes>

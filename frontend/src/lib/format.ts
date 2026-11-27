@@ -76,14 +76,42 @@ const TYPE_LABELS: Record<string, string> = {
 };
 export const typeLabel = (t: string | null | undefined) => (t ? TYPE_LABELS[t] ?? t : NA);
 
-const SIGNAL_LABELS: Record<string, string> = {
-  S1: "S1 · activity drop",
-  S2: "S2 · surge",
-  S3: "S3 · rejection increase",
-  S4: "S4 · interruption",
-  S5: "S5 · atypical vs own history",
+// The detector's five checks, by the names the desk uses on screen. Their codes (S1–S5) stay internal:
+// they are the values of the `signal` field and of the "Found by" filter, never shown as text.
+const CHECKS: Record<string, string> = {
+  S1: "activity-drop",
+  S2: "surge",
+  S3: "rejection",
+  S4: "no-activity",
+  S5: "overall-pattern",
 };
-export const signalLabel = (s: string | null | undefined) => (s ? SIGNAL_LABELS[s] ?? s : NA);
+export const SIGNALS = Object.keys(CHECKS);
+
+/** "S3" -> "Rejection check" (or "rejection check" inside a sentence). */
+export function signalLabel(s: string | null | undefined, inSentence = false): string {
+  if (!s) return NA;
+  const name = CHECKS[s] ? `${CHECKS[s]} check` : s;
+  return inSentence ? name : name[0].toUpperCase() + name.slice(1);
+}
+
+/** "S2; S5" -> "the surge check and the overall-pattern check". */
+export function signalsLabel(list: string | null | undefined): string {
+  const names = (list ?? "").split(/[;,|]/).map((s) => s.trim()).filter(Boolean).map((s) => `the ${signalLabel(s, true)}`);
+  if (!names.length) return NA;
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Texts written by the pipeline name the checks by code: "an unusual surge in activity (S2)", "the S5 detection".
+ * On screen, a code in brackets is dropped (the words before it already say what it is) and any other code
+ * becomes the check's name. Nothing else in the text changes.
+ */
+export function plainText(text: string | null | undefined): string {
+  if (!text) return text ?? "";
+  return text
+    .replace(/\s*\(S[1-5](?:\s*[-–]\s*S[1-5])?(?:\s*[,;]\s*S[1-5](?:\s*[-–]\s*S[1-5])?)*\)/g, "")
+    .replace(/\bS([1-5])\b/g, (_, n: string) => CHECKS[`S${n}`]);
+}
 
 const INDICATOR_LABELS: Record<string, string> = {
   transaction_count: "Transactions",

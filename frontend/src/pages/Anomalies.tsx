@@ -3,7 +3,7 @@ import { useAnomalies, useFilterOptions, usePeriods } from "../api/hooks";
 import { DataPeriodBadge } from "../components/Shell";
 import { DateField, MerchantField, Pager, ResetButton, Segmented, Select, useUrlState } from "../components/controls";
 import { CriticalityTag, Empty, ErrorState, Loading, Note, PageHeader, Panel, SplitTag } from "../components/ui";
-import { day, decimal, indicatorLabel, indicatorValue, signalLabel, signedPct, typeLabel } from "../lib/format";
+import { day, decimal, indicatorLabel, indicatorValue, SIGNALS, signalLabel, signedPct, typeLabel } from "../lib/format";
 
 const PAGE = 50;
 // Values of outputs/anomalies.csv (docs/contracts.md §2; D-017 for the criticality bands).
@@ -42,8 +42,8 @@ export default function Anomalies() {
         <MerchantField value={f.merchant_id} onChange={(v) => set({ merchant_id: v })} merchants={merchants} />
         <Select label="Category" value={f.category} onChange={(v) => set({ category: v })}
           options={[{ value: "", label: "All categories" }, ...(options.data?.categories ?? []).map((c) => ({ value: c, label: c }))]} />
-        <Select label="Signal" value={f.signal} onChange={(v) => set({ signal: v })}
-          options={[{ value: "", label: "Any signal" }, ...["S1", "S2", "S3", "S4", "S5"].map((s) => ({ value: s, label: signalLabel(s) }))]} />
+        <Select label="Found by" value={f.signal} onChange={(v) => set({ signal: v })}
+          options={[{ value: "", label: "Any check" }, ...SIGNALS.map((s) => ({ value: s, label: signalLabel(s) }))]} />
         <Select label="Type" value={f.anomaly_type} onChange={(v) => set({ anomaly_type: v })}
           options={[{ value: "", label: "Any type" }, ...TYPES.map((t) => ({ value: t, label: typeLabel(t) }))]} />
         <Select label="Criticality" value={f.criticality} onChange={(v) => set({ criticality: v })}
@@ -80,10 +80,10 @@ export default function Anomalies() {
                   {result.data.items.map((a) => (
                     <tr key={`${a.merchant_id}-${a.date}`} className="hover:bg-ledger/60">
                       <td className="num px-4 py-2.5">
-                        <Link to={`/anomalies/${a.merchant_id}/${a.date}`} className="font-medium text-ink hover:text-teal hover:underline">{day(a.date)}</Link>
+                        <Link to={`/anomalies/${a.merchant_id}/${a.date}`} className="font-medium text-ink hover:text-brand-ink hover:underline">{day(a.date)}</Link>
                         {f.split === "all" && <span className="block text-2xs text-muted">{a.split === "test" ? "evaluation" : "history"}</span>}
                       </td>
-                      <td className="num py-2.5"><Link to={`/merchants/${a.merchant_id}`} className="text-ink-soft hover:text-teal hover:underline">{a.merchant_id}</Link>
+                      <td className="num py-2.5"><Link to={`/merchants/${a.merchant_id}`} className="text-ink-soft hover:text-brand-ink hover:underline">{a.merchant_id}</Link>
                         <span className="block text-xs text-muted">{a.merchant_category}</span></td>
                       <td className="py-2.5 text-ink-soft">{typeLabel(a.anomaly_type)}<span className="block text-xs text-muted">{a.signal ? signalLabel(a.signal) : "not flagged"}</span></td>
                       <td className="num py-2.5 font-medium">{decimal(a.anomaly_score, 1)}</td>

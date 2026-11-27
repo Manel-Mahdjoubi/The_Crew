@@ -1,9 +1,12 @@
-// The Network Pulse: every day of the dataset, network volume against its 28-day reference,
-// the incidents laid on their dates, and the boundary between history and the evaluation period.
+// The Network Pulse: every day of the dataset, the network's daily transactions (or its rejection rate)
+// against the normal level of the previous 28 days, the incidents laid on their dates, public holidays,
+// and the boundary between history and the evaluation period.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import type { DailyPoint, Incident, Period } from "../api/types";
-import { count, day, signedPct, typeLabel } from "../lib/format";
+import type { DailyPoint, Holiday, Incident, Period } from "../api/types";
+import { count, day, pct, signedPct, signedPoints, typeLabel } from "../lib/format";
+
+export type PulseMeasure = "transactions" | "rejection";
 
 const STATUS_COLOR: Record<Incident["status"], string> = {
   detected: "var(--color-active)", active: "var(--color-active)",
@@ -17,6 +20,20 @@ export function trailingReference(values: number[]): (number | null)[] {
   return values.map((_, i) => {
     const past = values.slice(Math.max(0, i - REFERENCE_DAYS), i);
     return past.length >= MIN_REFERENCE_DAYS ? past.reduce((a, b) => a + b, 0) / past.length : null;
+  });
+}
+
+/**
+ * Rejection rate of the previous 28 days taken together: their declined payments ÷ all their payments
+ * (the day itself excluded), so busy days weigh more than quiet ones. Null with < 7 past days or no payments.
+ */
+export function trailingRate(declined: number[], totals: number[]): (number | null)[] {
+  return totals.map((_, i) => {
+    const from = Math.max(0, i - REFERENCE_DAYS);
+    if (i - from < MIN_REFERENCE_DAYS) return null;
+    const sum = (xs: number[]) => xs.slice(from, i).reduce((a, b) => a + b, 0);
+    const total = sum(totals);
+    return total > 0 ? sum(declined) / total : null;
   });
 }
 
@@ -46,16 +63,25 @@ function packRows(incidents: Incident[], index: Map<string, number>) {
   return rows.map((r) => r.items);
 }
 
-export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; incidents: Incident[]; test: Period }) {
+/** A small diamond: the public-holiday marker, in the chart and in its legend. */
+const diamond = (cx: number, top: number) => `M${cx.toFixed(1)},${top} l4,4 l-4,4 l-4,-4 z`;
+
+export function NetworkPulse({ daily, incidents, test, measure = "transactions", holidays = [] }: {
+  daily: DailyPoint[]; incidents: Incident[]; test: Period; measure?: PulseMeasure; holidays?: Holiday[];
+}) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const navigate = useNavigate();
   const [hover, setHover] = useState<number | null>(null);
   const [hoverIncident, setHoverIncident] = useState<Incident | null>(null);
+  const rate = measure === "rejection";
 
   const dates = daily.map((d) => d.date);
-  const counts = daily.map((d) => d.transaction_count);
-  const reference = useMemo(() => trailingReference(counts), [daily]);
+  const values = useMemo(() => daily.map((d) => (rate ? d.rejection_rate : d.transaction_count)), [daily, rate]);
+  const reference = useMemo(() => (rate
+    ? trailingRate(daily.map((d) => d.declined_count), daily.map((d) => d.transaction_count))
+    : trailingReference(daily.map((d) => d.transaction_count))), [daily, rate]);
   const index = useMemo(() => new Map(dates.map((d, i) => [d, i])), [daily]);
+  const holidayAt = useMemo(() => new Map(holidays.filter((h) => index.has(h.date)).map((h) => [h.date, h.name])), [holidays, index]);
   const shared = incidents.filter((i) => i.scope === "shared");
   const rows = useMemo(() => packRows(incidents.filter((i) => i.scope === "merchant"), index), [incidents, index]);
 
@@ -70,7 +96,7 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
   const n = dates.length;
   const band = n ? innerW / n : 0;
   const x = (i: number) => left + i * band;
-  const maxV = Math.max(1, ...counts, ...reference.map((r) => r ?? 0)) * 1.08;
+  const maxV = Math.max(rate ? 0.01 : 1, ...values.map((v) => v ?? 0), ...reference.map((r) => r ?? 0)) * 1.08;
   const y = (v: number) => top + plotH - (v / maxV) * plotH;
   const boundary = index.get(test.start_date);
 
@@ -83,6 +109,9 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
   const pathLength = Math.ceil(innerW * 1.6);
 
   const yTicks = niceTicks(maxV);
+  const unit = yTicks.length > 1 ? yTicks[1] - yTicks[0] : 1;
+  const tickLabel = (t: number) => (rate ? `${(t * 100).toFixed(unit < 0.01 ? 1 : 0)}%` : t.toLocaleString("en-GB"));
+  const show = (v: number | null) => (v === null ? "n/a" : rate ? pct(v, 1) : count(v));
   const monthTicks = dates.map((d, i) => ({ d, i })).filter(({ d }) => d.endsWith("-01"));
 
   const segment = (inc: Incident, row: number, color: string) => {
@@ -103,14 +132,19 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
   };
 
   const hovered = hover !== null ? daily[hover] : null;
+  const hoveredValue = hover !== null ? values[hover] : null;
   const hoveredRef = hover !== null ? reference[hover] : null;
+  const what = rate ? "Daily network rejection rate" : "Daily network transactions";
+  const holidayText = holidayAt.size
+    ? `, and ${holidayAt.size} public ${holidayAt.size === 1 ? "holiday" : "holidays"} (${[...holidayAt.keys()].map((d) => day(d)).join(", ")})`
+    : "";
 
   return (
     <figure className="m-0">
       <div ref={wrapRef} className="relative w-full" onMouseLeave={() => setHover(null)}>
         {width > 0 && n > 0 && (
           <svg width={width} height={height} role="img"
-            aria-label={`Daily network transactions from ${day(dates[0])} to ${day(dates[n - 1])}, with their 28-day reference and ${incidents.length} incidents.`}>
+            aria-label={`${what} from ${day(dates[0])} to ${day(dates[n - 1])}, with ${rate ? "its" : "their"} 28-day reference and ${incidents.length} incidents${holidayText}.`}>
             {/* history vs evaluation */}
             {boundary !== undefined && (
               <>
@@ -124,20 +158,36 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
             {yTicks.map((t) => (
               <g key={t}>
                 <line x1={left} x2={width - right} y1={y(t)} y2={y(t)} stroke="var(--color-rule-soft)" />
-                <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="num fill-muted text-[10px]">{t.toLocaleString("en-GB")}</text>
+                <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="num fill-muted text-[10px]">{tickLabel(t)}</text>
               </g>
             ))}
-            {/* daily volume */}
+            {/* daily value */}
             <g className="pulse-bars">
-              {counts.map((v, i) => (
+              {values.map((v, i) => v === null ? null : (
                 <rect key={dates[i]} x={x(i) + band * 0.16} y={y(v)} width={Math.max(band * 0.68, 1)} height={top + plotH - y(v)}
                   fill={i === hover ? "var(--color-ink)" : "var(--color-ink-soft)"}
                   opacity={i === hover ? 0.85 : boundary !== undefined && i < boundary ? 0.28 : 0.42} />
               ))}
             </g>
             {/* 28-day reference */}
-            <path d={refPath} fill="none" stroke="var(--color-teal)" strokeWidth={2} strokeLinejoin="round"
+            <path d={refPath} fill="none" stroke="var(--color-reference)" strokeWidth={2} strokeLinejoin="round"
               className="pulse-reference" style={{ ["--path-length" as string]: pathLength }} />
+            {/* public holidays: a marker above the day, named when there is room */}
+            {[...holidayAt].map(([date]) => {
+              const cx = x(index.get(date)!) + band / 2;
+              const roomRight = width - right - cx > 96;
+              return (
+                <g key={date} aria-hidden data-testid="holiday-marker">
+                  <path d={diamond(cx, top - 3)} fill="var(--color-ink-soft)" />
+                  {!compact && (
+                    <text x={roomRight ? cx + 8 : cx - 8} y={top + 4} textAnchor={roomRight ? "start" : "end"}
+                      className="fill-ink-soft text-[10px] font-medium" stroke="white" strokeWidth={3} paintOrder="stroke">
+                      Public holiday
+                    </text>
+                  )}
+                </g>
+              );
+            })}
             {/* x axis: months */}
             {monthTicks.map(({ d, i }) => (
               <text key={d} x={x(i)} y={top + plotH + 14} className="num fill-muted text-[10px]">{day(d, false)}</text>
@@ -147,7 +197,7 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
             {shared.map((inc) => segment(inc, 0, "var(--color-shared)"))}
             {rows.map((items, r) => items.map((inc) => segment(inc, r + sharedRows, STATUS_COLOR[inc.status])))}
             {/* hover targets per day */}
-            {counts.map((_, i) => (
+            {values.map((_, i) => (
               <rect key={`h-${dates[i]}`} x={x(i)} y={top} width={band} height={plotH} fill="transparent"
                 onMouseEnter={() => setHover(i)} />
             ))}
@@ -157,14 +207,15 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
         )}
 
         {hovered && hover !== null && (
-          <div className="pointer-events-none absolute z-10 w-52 rounded-sm border border-rule bg-white px-3 py-2 text-xs shadow-sm"
-            style={{ left: Math.min(Math.max(x(hover) - 104, 0), Math.max(width - 208, 0)), top: 0 }}>
+          <div className="pointer-events-none absolute z-10 w-56 rounded-sm border border-rule bg-white px-3 py-2 text-xs shadow-sm"
+            style={{ left: Math.min(Math.max(x(hover) - 112, 0), Math.max(width - 224, 0)), top: 0 }}>
             <p className="font-medium text-ink">{day(hovered.date)}</p>
-            <p className="num mt-1 flex justify-between"><span className="text-muted">Transactions</span>{count(hovered.transaction_count)}</p>
-            <p className="num flex justify-between"><span className="text-muted">28-day reference</span>{hoveredRef === null ? "n/a" : count(hoveredRef)}</p>
-            {hoveredRef !== null && (
+            {holidayAt.has(hovered.date) && <p className="text-muted">Public holiday: {holidayAt.get(hovered.date)}</p>}
+            <p className="num mt-1 flex justify-between"><span className="text-muted">{rate ? "Rejection rate" : "Transactions"}</span>{show(hoveredValue)}</p>
+            <p className="num flex justify-between"><span className="text-muted">28-day reference</span>{show(hoveredRef)}</p>
+            {hoveredRef !== null && hoveredValue !== null && (rate || hoveredRef > 0) && (
               <p className="num flex justify-between"><span className="text-muted">vs reference</span>
-                {signedPct(((hovered.transaction_count - hoveredRef) / hoveredRef) * 100)}</p>
+                {rate ? signedPoints((hoveredValue - hoveredRef) * 100) : signedPct(((hoveredValue - hoveredRef) / hoveredRef) * 100)}</p>
             )}
           </div>
         )}
@@ -177,8 +228,16 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
         )}
       </div>
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-3 w-2 bg-ink-soft/45" />Daily transactions</span>
-        <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-0.5 w-4 bg-teal" />28-day reference (mean of the previous 28 days)</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-3 w-2 bg-ink-soft/45" />
+          {rate ? "Daily rejection rate (declined ÷ all payments)" : "Daily transactions"}</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-0.5 w-4 bg-reference" />
+          {rate ? "28-day reference (rejection rate of the previous 28 days)" : "28-day reference (mean of the previous 28 days)"}</span>
+        {holidayAt.size > 0 && (
+          <span className="flex items-center gap-1.5">
+            <svg aria-hidden width="8" height="8" viewBox="0 0 8 8"><path d={diamond(4, 0)} fill="var(--color-ink-soft)" /></svg>
+            Public holiday (activity is usually lower)
+          </span>
+        )}
         <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-2 w-4 rounded-[2px] bg-shared" />Possible shared incident</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-2 w-4 rounded-[2px] bg-active" />Active</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-2 w-4 rounded-[2px] bg-recovering" />Recovering</span>
@@ -188,10 +247,11 @@ export function NetworkPulse({ daily, incidents, test }: { daily: DailyPoint[]; 
   );
 }
 
+/** Round axis steps (1, 2, 2.5 or 5 × a power of ten), at most four, for counts and for rates alike. */
 function niceTicks(max: number): number[] {
   const step = Math.pow(10, Math.floor(Math.log10(max / 2)));
   const unit = [1, 2, 2.5, 5, 10].map((m) => m * step).find((s) => max / s <= 4) ?? step * 10;
   const ticks: number[] = [];
-  for (let t = 0; t <= max; t += unit) ticks.push(Math.round(t));
+  for (let i = 0; i * unit <= max + 1e-12; i++) ticks.push(Number((i * unit).toPrecision(12)));
   return ticks;
 }

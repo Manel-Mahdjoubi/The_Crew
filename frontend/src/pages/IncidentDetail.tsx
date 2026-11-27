@@ -8,7 +8,7 @@ import {
   CriticalityTag, Empty, ErrorState, Loading, Note, PageHeader, Panel, Provisional, SharedTag, SplitTag, Stat, StatusChip,
 } from "../components/ui";
 import {
-  addDays, count, day, dayRange, decimal, indicatorLabel, indicatorValue, signalLabel, typeLabel,
+  addDays, count, day, dayRange, decimal, indicatorLabel, indicatorValue, plainText, signalLabel, signalsLabel, typeLabel,
 } from "../lib/format";
 
 export default function IncidentDetail() {
@@ -30,7 +30,7 @@ export default function IncidentDetail() {
 
 function BackLink() {
   return (
-    <Link to="/incidents" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-teal hover:underline">
+    <Link to="/incidents" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-brand-ink hover:underline">
       <ArrowLeft aria-hidden className="size-4" /> Incident queue
     </Link>
   );
@@ -71,7 +71,7 @@ function Body({ inc }: { inc: Detail }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Panel id="evidence" title="What was detected" aside={inc.evidence_scope === "channel_network" ? "Evidence across all merchants on the channel" : inc.evidence_scope === "category" ? "Evidence across the category" : "Evidence for the merchant"}>
-            <p className="text-[0.9375rem] leading-relaxed text-ink">{inc.grouping_reason ?? "n/a"}</p>
+            <p className="text-[0.9375rem] leading-relaxed text-ink">{plainText(inc.grouping_reason) || "n/a"}</p>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               <Stat label={indicatorLabel(inc.evidence_indicator)} value={indicatorValue(inc.evidence_indicator, inc.evidence_observed)} sub="observed" />
               <Stat label="Reference" value={indicatorValue(inc.evidence_indicator, inc.evidence_reference)} sub={inc.reference_method ?? "n/a"} />
@@ -82,7 +82,7 @@ function Body({ inc }: { inc: Detail }) {
             </dl>
             <p className="num mt-4 border-t border-rule-soft pt-3 text-[0.8125rem] text-muted">
               {count(inc.anomaly_count)} flagged merchant-{inc.anomaly_count === 1 ? "day" : "days"} across {inc.merchant_count}{" "}
-              {inc.merchant_count === 1 ? "merchant" : "merchants"}; signals {inc.signals ?? "n/a"}; categories {inc.categories ?? "n/a"}.
+              {inc.merchant_count === 1 ? "merchant" : "merchants"}; found by {signalsLabel(inc.signals)}; categories {inc.categories ?? "n/a"}.
             </p>
             {inc.low_history === 1 && <div className="mt-4"><Note tone="caution">Limited history (fewer than 7 days) for at least one member: the evidence is less reliable.</Note></div>}
           </Panel>
@@ -100,7 +100,7 @@ function Body({ inc }: { inc: Detail }) {
                     <tr>
                       <th scope="col" className="px-4 py-2.5 font-medium">Merchant</th>
                       <th scope="col" className="py-2.5 pr-3 font-medium">Date</th>
-                      <th scope="col" className="py-2.5 pr-3 font-medium">Signal and role</th>
+                      <th scope="col" className="py-2.5 pr-3 font-medium">Found by and role</th>
                       <th scope="col" className="py-2.5 pr-3 text-right font-medium">Score</th>
                       <th scope="col" className="py-2.5 pr-3 font-medium">Criticality</th>
                       <th scope="col" className="py-2.5 pr-4 text-right font-medium">Observed vs ref.</th>
@@ -109,11 +109,11 @@ function Body({ inc }: { inc: Detail }) {
                   <tbody className="divide-y divide-rule-soft">
                     {inc.members.map((m) => (
                       <tr key={`${m.merchant_id}-${m.date}`} className="hover:bg-ledger/60">
-                        <td className="num px-4 py-2.5"><Link to={`/merchants/${m.merchant_id}`} className="text-ink hover:text-teal hover:underline">{m.merchant_id}</Link>
+                        <td className="num px-4 py-2.5"><Link to={`/merchants/${m.merchant_id}`} className="text-ink hover:text-brand-ink hover:underline">{m.merchant_id}</Link>
                           <span className="block text-xs text-muted">{m.merchant_category ?? "n/a"}</span></td>
-                        <td className="num whitespace-nowrap py-2.5 pr-3"><Link to={`/anomalies/${m.merchant_id}/${m.date}`} className="text-teal hover:underline">{day(m.date)}</Link></td>
+                        <td className="num whitespace-nowrap py-2.5 pr-3"><Link to={`/anomalies/${m.merchant_id}/${m.date}`} className="text-brand-ink hover:underline">{day(m.date)}</Link></td>
                         <td className="py-2.5 pr-3 text-ink-soft">{signalLabel(m.signal)}
-                          <span className="block text-xs text-muted">{m.role === "seed" ? "Seed" : "Supporting (adjacent S5 day)"}</span></td>
+                          <span className="block text-xs text-muted">{m.role === "seed" ? "Core day of the incident" : "Next to a core day (unusual overall)"}</span></td>
                         <td className="num py-2.5 pr-3 text-right">{decimal(m.anomaly_score, 1)}</td>
                         <td className="py-2.5 pr-3"><CriticalityTag value={m.criticality} /></td>
                         <td className="num whitespace-nowrap py-2.5 pr-4 text-right text-ink-soft">
@@ -129,16 +129,16 @@ function Body({ inc }: { inc: Detail }) {
         </div>
 
         <div className="space-y-5">
-          <Panel id="why" title="Why it is ranked here" aside={<>E3 weights <Provisional /></>}>
+          <Panel id="why" title="Why it is ranked here" aside={<>Weights <Provisional /></>}>
             <PriorityBreakdown incident={inc} />
             <p className="num mt-3 border-t border-rule-soft pt-3 text-[0.8125rem] text-ink">
               Priority <span className="font-semibold">{decimal(inc.priority_score, 2)}</span> = sum of the weighted components.
             </p>
-            {inc.priority_reason && <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted">{inc.priority_reason}</p>}
+            {inc.priority_reason && <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted">{plainText(inc.priority_reason)}</p>}
           </Panel>
 
           <Panel id="action" title="Suggested first step" aside={<>Role <Provisional /></>}>
-            <p className="text-[0.9375rem] leading-relaxed text-ink">{inc.suggested_action ?? "n/a"}</p>
+            <p className="text-[0.9375rem] leading-relaxed text-ink">{plainText(inc.suggested_action) || "n/a"}</p>
             <p className="mt-3 text-[0.8125rem] text-muted">
               Suggested owner: <span className="font-medium text-ink">{inc.suggested_owner ?? "n/a"}</span>. A descriptive role, not a confirmed SATIM team.
             </p>
@@ -146,7 +146,7 @@ function Body({ inc }: { inc: Detail }) {
 
           <Panel id="status" title="Status and recovery" aside={`As of ${day(inc.status_as_of)}`}>
             <div className="flex items-center gap-2"><StatusChip status={inc.status} /></div>
-            <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink">{inc.status_reason ?? "n/a"}</p>
+            <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink">{plainText(inc.status_reason) || "n/a"}</p>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
               <Stat label="Recovery checks" value={<span className="text-[0.9375rem]">{indicatorLabel(inc.recovery_indicator)}</span>} />
               <Stat label="Reference frozen at start" value={<span className="text-[0.9375rem]">{indicatorValue(inc.recovery_indicator, inc.frozen_reference)}</span>} />

@@ -1,10 +1,10 @@
 import { clsx } from "clsx";
 import { Link } from "react-router";
 import type { Incident } from "../api/types";
-import { decimal, typeLabel } from "../lib/format";
+import { decimal, plainText, typeLabel } from "../lib/format";
 import { Dates, SharedTag, StatusChip } from "./ui";
 
-// E3 weights (D-028). Shown next to the components so the score can be read back.
+// Priority weights (provisional). Shown next to the components so the score can be read back.
 export const WEIGHTS = [
   { key: "impact", label: "Impact", weight: 0.4 },
   { key: "urgency", label: "Urgency", weight: 0.25 },
@@ -12,7 +12,7 @@ export const WEIGHTS = [
   { key: "actionability", label: "Actionability", weight: 0.15 },
 ] as const;
 
-/** Four E3 components as bars; each bar's filled part is the component's weighted contribution. */
+/** The four priority components as bars; each bar's filled part is the component's weighted contribution. */
 export function PriorityBreakdown({ incident, compact = false }: { incident: Incident; compact?: boolean }) {
   return (
     <dl className={clsx("grid gap-x-4", compact ? "grid-cols-4 gap-y-1" : "gap-y-2.5")}>
@@ -24,7 +24,7 @@ export function PriorityBreakdown({ incident, compact = false }: { incident: Inc
               {label}{!compact && <span className="num text-faint"> × {weight.toFixed(2)}</span>}
             </dt>
             <dd className="h-1.5 rounded-full bg-rule-soft" aria-hidden>
-              <div className="h-1.5 rounded-full bg-teal" style={{ width: `${value}%` }} />
+              <div className="h-1.5 rounded-full bg-ink-soft" style={{ width: `${value}%` }} />
             </dd>
             {!compact && (
               <dd className="num text-right text-[0.8125rem] text-ink">
@@ -39,7 +39,8 @@ export function PriorityBreakdown({ incident, compact = false }: { incident: Inc
   );
 }
 
-const SEGMENT_COLORS = ["#0e6b68", "#4b948f", "#8dbcb8", "#c6ddda"];
+// One neutral ramp, darkest = largest weight (validated: monotone lightness, light end 2.3:1 on white).
+const SEGMENT_COLORS = ["#1c2532", "#4d5869", "#7a8596", "#a3acb9"];
 
 /** The priority score as one bar: its length is the score, its four segments the weighted contributions. */
 export function PriorityStack({ incident }: { incident: Incident }) {
@@ -86,7 +87,7 @@ export function QueueItem({ incident }: { incident: Incident }) {
             {incident.channels ? ` · ${incident.channels}` : ""} · <Dates start={incident.start_date} end={incident.end_date} />
           </span>
           {incident.suggested_action && (
-            <span className="mt-1 line-clamp-2 block text-[0.8125rem] text-ink-soft">{incident.suggested_action}</span>
+            <span className="mt-1 line-clamp-2 block text-[0.8125rem] text-ink-soft">{plainText(incident.suggested_action)}</span>
           )}
         </span>
         <span className="num text-right">

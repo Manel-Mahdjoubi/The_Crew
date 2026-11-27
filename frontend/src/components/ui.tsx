@@ -65,7 +65,7 @@ export function SharedTag({ long = false }: { long?: boolean }) {
   );
 }
 
-/** The model's severity band for one merchant-day. Deliberately neutral: it is not an E3 status. */
+/** The model's severity band for one merchant-day. Deliberately neutral: it is not an incident status. */
 export function CriticalityTag({ value }: { value: string | null }) {
   if (!value) return <span className="text-muted">{NA}</span>;
   const strong = value === "critical" || value === "high";
@@ -165,12 +165,12 @@ export function Stat({ label, value, sub, className }: { label: ReactNode; value
   );
 }
 
-/** A horizontal share bar (breakdowns). */
-export function ShareBar({ value, tone = "ink" }: { value: number | null; tone?: "ink" | "teal" }) {
+/** A horizontal share bar (breakdowns). One neutral hue: the length carries the value. */
+export function ShareBar({ value }: { value: number | null }) {
   const w = value === null ? 0 : Math.max(0, Math.min(1, value)) * 100;
   return (
     <div className="h-1.5 w-full rounded-full bg-rule-soft" aria-hidden>
-      <div className={clsx("h-1.5 rounded-full", tone === "teal" ? "bg-teal" : "bg-ink-soft")} style={{ width: `${w}%` }} />
+      <div className="h-1.5 rounded-full bg-ink-soft" style={{ width: `${w}%` }} />
     </div>
   );
 }

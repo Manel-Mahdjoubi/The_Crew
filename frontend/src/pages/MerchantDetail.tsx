@@ -21,7 +21,7 @@ export default function MerchantDetail() {
 
   return (
     <>
-      <Link to="/merchants" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-teal hover:underline">
+      <Link to="/merchants" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-brand-ink hover:underline">
         <ArrowLeft aria-hidden className="size-4" /> Merchants
       </Link>
       {periods.error ? <ErrorState error={periods.error} onRetry={periods.refetch} what="dataset information" />

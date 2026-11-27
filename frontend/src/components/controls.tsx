@@ -105,7 +105,7 @@ export function Pager({ total, limit, offset, onChange }: {
 
 export function ResetButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="h-8 self-end rounded-sm px-2 text-[0.8125rem] text-teal hover:underline">
+    <button type="button" onClick={onClick} className="h-8 self-end rounded-sm px-2 text-[0.8125rem] text-brand-ink hover:underline">
       Clear filters
     </button>
   );

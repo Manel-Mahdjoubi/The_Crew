@@ -41,14 +41,14 @@ a forced HTTP 500 used to test the error state.
 
 | Route | Page | API |
 |---|---|---|
-| `/` | Overview: Network Pulse, open-incident queue, period KPIs, critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
+| `/` | Overview: Network Pulse (transactions or rejection rate, `?pulse=rejection`, public holidays marked), open-incident queue, period KPIs, types of problems (incidents by type), critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
 | `/incidents` | Incident queue: all / possible shared / single-merchant, filters in the URL, expandable "why" | `/api/incidents` |
 | `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline) |
 | `/anomalies` | Anomaly explorer with every API filter | `/api/anomalies` |
 | `/anomalies/:merchantId/:date` | One scored merchant-day and its incident | `/api/anomalies/{m}/{d}`, `/api/incidents` |
 | `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
 | `/forecast` | Look ahead (E1): network forecast chart with 80%/95% ranges, day-by-day table with alerts, merchants to watch, every merchant's next 7 days, measured accuracy | `/api/forecast`, `/api/forecast/merchants`, `/api/forecast/backtest`, `/api/dashboard` (recent days) |
-| `/method` | How it works and limitations | none |
+| `/method` | How it works: a guide for controllers (what each page gives, including Look ahead; the steps; the five checks; priority and status; forecast alerts; glossary; limits) | none |
 
 ## Structure
 
@@ -57,12 +57,26 @@ src/
 ├── api/client.ts      the only module that calls the backend
 ├── api/types.ts       response types copied from the backend's Pydantic models
 ├── api/hooks.ts       TanStack Query hooks
-├── lib/format.ts      numbers, dates, labels; null -> "n/a"
+├── lib/format.ts      numbers, dates, labels, check names, plainText(); null -> "n/a"
+├── assets/            satim-logo.png (the team-supplied SATIM logo, outer white made transparent)
 ├── components/        Shell, ui (panels, chips, states), controls (URL-backed filters),
-│                      NetworkPulse (custom SVG), TrendChart (Recharts), incident (priority bars)
+│                      NetworkPulse (custom SVG), ProblemTypes, TrendChart (Recharts), incident (priority bars)
 └── pages/             one file per route, lazy-loaded
-tests/e2e/             Playwright: journeys.spec.ts, layout.spec.ts, screens.spec.ts
+public/favicon.png     the logo's disc, used as the browser-tab icon
+tests/e2e/             Playwright: journeys, presentation, forecast, layout and screens specs
 ```
+
+## Look and language
+
+- **Colours** (tokens in `src/index.css`): SATIM red `brand` (#e0201c, sampled from the logo) for identity and
+  actions: the selected menu item, buttons, focus; links use the darker `brand-ink` (#c41c18) so text stays
+  readable on white and on the page grey. Red stays out of charts because red already means "active incident";
+  teal (`reference`) has one job, the normal level (reference and expected lines, forecast bands); bars and
+  meters are neutral grey. Status colours are only for status (D-038).
+- **Words:** no internal codes on screen (pipeline stages, business items, check codes, rule or decision
+  numbers). The detector's checks have names (activity-drop, surge, rejection, no-activity, overall-pattern).
+  Texts written by the pipeline go through `plainText()`, which drops check codes in brackets and names the
+  others; the output files are not changed. `presentation.spec.ts` fails if any page shows a code.
 
 ## Rules built in
 
@@ -70,7 +84,9 @@ tests/e2e/             Playwright: journeys.spec.ts, layout.spec.ts, screens.spe
 - Default to the evaluation (test) period; history (train) is labelled as such.
 - A shared incident is a *possible* shared incident, never a confirmed cause.
 - `estimated_affected_transactions` is an estimate, not a financial loss.
-- E3 priority and the model's criticality are shown separately; weights, thresholds and roles are marked provisional.
+- Incident priority and the model's criticality are shown separately; weights, thresholds and roles are marked provisional.
 - No card data: the distinct-card count returned by one endpoint is never displayed.
 - The overview's network reference line is the mean of the previous 28 days' network totals,
   computed in the browser from `/api/dashboard` daily values (the API has no network-level reference).
+  For the rejection rate it is the previous 28 days' declined payments divided by all their payments.
+- Public holidays on the pulse come from `/api/filters` (`holidays`); no date is typed in the frontend.

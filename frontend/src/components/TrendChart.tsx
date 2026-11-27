@@ -35,8 +35,8 @@ export function TrendChart({ data, valueLabel, referenceLabel, format, highlight
               stroke="var(--color-active)" strokeOpacity={0.25} ifOverflow="extendDomain" />
           )}
           {flatReference !== undefined && flatReference !== null && (
-            <ReferenceLine y={flatReference} stroke="var(--color-teal)" strokeDasharray="4 3"
-              label={{ value: flatReferenceLabel, position: "insideTopRight", fontSize: 11, fill: "var(--color-teal)" }} />
+            <ReferenceLine y={flatReference} stroke="var(--color-reference)" strokeDasharray="4 3"
+              label={{ value: flatReferenceLabel, position: "insideTopRight", fontSize: 11, fill: "var(--color-reference)" }} />
           )}
           <Tooltip
             labelFormatter={(d) => day(String(d))}
@@ -46,7 +46,7 @@ export function TrendChart({ data, valueLabel, referenceLabel, format, highlight
           <Line type="linear" dataKey="value" name={valueLabel} stroke="var(--color-ink)" strokeWidth={2}
             dot={{ r: 2.5, fill: "var(--color-ink)" }} isAnimationActive={false} connectNulls={false} />
           {referenceLabel && (
-            <Line type="linear" dataKey="reference" name={referenceLabel} stroke="var(--color-teal)" strokeWidth={1.75}
+            <Line type="linear" dataKey="reference" name={referenceLabel} stroke="var(--color-reference)" strokeWidth={1.75}
               dot={false} isAnimationActive={false} connectNulls={false} />
           )}
         </LineChart>

@@ -29,6 +29,12 @@ export interface AppliedFilters {
   channel: string | null;
 }
 
+/** A public holiday inside the dataset's date range (from the cited calendar used by the forecast). */
+export interface Holiday {
+  date: string;
+  name: string;
+}
+
 export interface FilterOptions {
   merchants: { merchant_id: string; merchant_category: string }[];
   categories: string[];
@@ -36,6 +42,7 @@ export interface FilterOptions {
   statuses: string[];
   date_range: Period;
   periods: Record<"train" | "test", Period>;
+  holidays: Holiday[];
 }
 
 export interface Kpis extends Activity {

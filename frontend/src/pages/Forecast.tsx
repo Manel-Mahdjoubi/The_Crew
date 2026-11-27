@@ -110,7 +110,7 @@ function MerchantsToWatch() {
             {watch.map((m) => (
               <li key={m.merchant_id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link to={`/merchants/${m.merchant_id}#forecast`} className="num font-medium text-ink hover:text-teal hover:underline">{m.merchant_id}</Link>
+                  <Link to={`/merchants/${m.merchant_id}#forecast`} className="num font-medium text-ink hover:text-brand-ink hover:underline">{m.merchant_id}</Link>
                   <span className="text-xs text-muted">{m.merchant_category}</span>
                   {m.alerts.map((c) => <AlertChip key={c} code={c} />)}
                 </div>
@@ -156,9 +156,9 @@ function Accuracy({ data }: { data: ForecastOverview }) {
                 </thead>
                 <tbody className="divide-y divide-rule-soft">
                   {rows.map((r: BacktestRow) => (
-                    <tr key={r.method} className={r.method === chosen ? "bg-teal-soft/60" : undefined}>
+                    <tr key={r.method} className={r.method === chosen ? "bg-ledger" : undefined}>
                       <td className="py-2 pr-3">{methodLabel(r.method)}
-                        {r.method === chosen && <span className="ml-1.5 inline-block whitespace-nowrap rounded-sm bg-teal px-1 py-0.5 text-2xs font-medium text-white">In use</span>}</td>
+                        {r.method === chosen && <span className="ml-1.5 inline-block whitespace-nowrap rounded-sm bg-ink px-1 py-0.5 text-2xs font-medium text-white">In use</span>}</td>
                       <td className="num py-2 pr-3 text-right">{pct(r.wape)}</td>
                       <td className="num py-2 pr-3 text-right">{pct(r.coverage_80, 0)}</td>
                       <td className="num py-2 text-right">{pct(r.coverage_95, 0)}</td>
@@ -227,7 +227,7 @@ function AllMerchants() {
                 {result.data.items.map((m) => (
                   <tr key={m.merchant_id} className="hover:bg-ledger/60">
                     <td className="px-4 py-2.5">
-                      <Link to={`/merchants/${m.merchant_id}#forecast`} className="num font-medium text-ink hover:text-teal hover:underline">{m.merchant_id}</Link>
+                      <Link to={`/merchants/${m.merchant_id}#forecast`} className="num font-medium text-ink hover:text-brand-ink hover:underline">{m.merchant_id}</Link>
                       <span className="block text-xs text-muted">{m.merchant_category}</span>
                     </td>
                     <td className="num py-2.5 pr-4 text-right">{count(m.expected_transactions_7d)}</td>

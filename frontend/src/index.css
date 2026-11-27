@@ -4,7 +4,9 @@
 @import "@fontsource/ibm-plex-sans/400-italic.css";
 @import "tailwindcss";
 
-/* Design tokens: a payment-network operations desk. Status colours are reserved for status. */
+/* Design tokens: a payment-network operations desk in SATIM's colours.
+   Brand red is for identity and actions; status colours are reserved for status;
+   teal has one job only: the "normal level" (reference / expected) in charts. */
 @theme {
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
 
@@ -17,8 +19,13 @@
   --color-rule: #d8dee6;
   --color-rule-soft: #e8ecf1;
 
-  --color-teal: #0e6b68;
-  --color-teal-soft: #e3f0ef;
+  /* SATIM red, sampled from the logo. */
+  --color-brand: #e0201c;      /* fills: logo, selected menu item, badges; white text on it 4.8:1 */
+  --color-brand-ink: #c41c18;  /* the same red, darker, for text links: 6.0:1 on white, 5.5:1 on the page */
+  --color-brand-soft: #fdeceb; /* tint behind the selected menu item and selected text */
+
+  --color-reference: #0e6b68;  /* charts only: the normal level a value is compared with */
+  --color-reference-soft: #e3f0ef;
   --color-active: #b42318;
   --color-active-soft: #fbe9e7;
   --color-recovering: #b5600c;
@@ -50,12 +57,12 @@
     font-feature-settings: "tnum" 1;
   }
   :focus-visible {
-    outline: 2px solid var(--color-teal);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
     border-radius: 2px;
   }
   ::selection {
-    background: var(--color-teal-soft);
+    background: var(--color-brand-soft);
   }
 }
 

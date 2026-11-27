@@ -3,6 +3,7 @@ import { Activity, BookOpen, Menu, Radar, Store, TrendingUp, TriangleAlert, X } 
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
 import { usePeriods } from "../api/hooks";
+import logo from "../assets/satim-logo.png";
 import { day } from "../lib/format";
 import { ApiStatus } from "./ApiStatus";
 
@@ -32,11 +33,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
         <li key={to}>
           <NavLink to={to} end={end} onClick={onNavigate}
             className={({ isActive }) => clsx(
-              "flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.875rem] transition-colors",
-              isActive ? "bg-white/10 font-medium text-white" : "text-[#b7c0cd] hover:bg-white/5 hover:text-white")}>
+              "relative flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.875rem] transition-colors",
+              isActive
+                ? "bg-brand-soft font-medium text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-brand"
+                : "text-ink-soft hover:bg-ledger hover:text-ink")}>
             {({ isActive }) => (
               <>
-                <Icon aria-hidden className={clsx("size-4", isActive ? "text-[#7fd1cc]" : "text-[#8793a3]")} />
+                <Icon aria-hidden className={clsx("size-4", isActive ? "text-brand" : "text-muted")} />
                 {label}
               </>
             )}
@@ -47,11 +50,14 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function Brand() {
+/** The SATIM logo (supplied by the team) next to the product name. */
+function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="leading-tight">
-      <p className="text-[0.9375rem] font-semibold tracking-[0.01em] text-white">SATIM</p>
-      <p className="text-xs text-[#9aa5b4]">Payment operations desk</p>
+    <div className="flex items-center gap-3">
+      <img src={logo} alt="SATIM" width={88} height={82} className={compact ? "h-9 w-auto" : "h-12 w-auto"} />
+      <p className="border-l border-rule pl-3 text-xs font-medium leading-snug text-ink-soft">
+        Payment<br />operations desk
+      </p>
     </div>
   );
 }
@@ -68,31 +74,31 @@ export function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      {/* Desktop: fixed left navigation */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col bg-ink px-3 py-5 lg:flex" aria-label="Main navigation">
+      {/* Desktop: fixed left navigation, white like the SATIM logo's ground */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-rule bg-panel px-3 py-5 lg:flex" aria-label="Main navigation">
         <div className="px-2.5"><Brand /></div>
         <nav className="mt-7 flex-1"><NavList /></nav>
-        <div className="border-t border-white/10 px-2.5 pt-4 text-xs leading-relaxed text-[#9aa5b4]">
+        <div className="border-t border-rule-soft px-2.5 pt-4 text-xs leading-relaxed text-muted">
           <p>{lastDay ? `Data through ${day(lastDay)}` : "Historical data"}</p>
           <p>Daily aggregates, not live</p>
         </div>
       </aside>
 
       {/* Tablet and mobile: top bar and a slide-over menu */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
-        <Brand />
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-rule bg-panel px-4 py-2.5 lg:hidden">
+        <Brand compact />
         <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="mobile-nav"
-          className="rounded-sm p-1.5 text-white hover:bg-white/10">
+          className="rounded-sm p-1.5 text-ink hover:bg-ledger">
           <Menu aria-hidden className="size-5" /><span className="sr-only">Open navigation</span>
         </button>
       </header>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close navigation" onClick={() => setOpen(false)} />
-          <nav id="mobile-nav" className="absolute inset-y-0 left-0 w-64 bg-ink px-3 py-5">
+          <nav id="mobile-nav" className="absolute inset-y-0 left-0 w-64 bg-panel px-3 py-5 shadow-lg">
             <div className="mb-6 flex items-center justify-between px-2.5">
-              <Brand />
-              <button type="button" onClick={() => setOpen(false)} className="rounded-sm p-1.5 text-white hover:bg-white/10">
+              <Brand compact />
+              <button type="button" onClick={() => setOpen(false)} className="rounded-sm p-1.5 text-ink hover:bg-ledger">
                 <X aria-hidden className="size-5" /><span className="sr-only">Close navigation</span>
               </button>
             </div>
