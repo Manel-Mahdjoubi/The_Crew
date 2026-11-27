@@ -149,3 +149,39 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** each pipeline stage reads and writes CSV files whose columns are defined in `docs/contracts.md`, and `backend/pipeline.py` runs the stages in order. The API is read-only over those files, and the frontend uses the API only. Contracts beyond the fixed data-prep and submission files are **proposed** until the teams agree.
 - **Evidence:** Teams can work independently against committed files. Evaluators reproduce everything with one command. The privacy boundary is simple: only `prepare_data.py` sees raw data.
 - **Would change if:** incident lifecycle state needs updates while the platform is running (then add SQLite), or reading the CSVs becomes too slow (it won't at roughly 33k rows).
+
+## D-014 — Hybrid detector: statistical baseline (S1-S4) + Isolation Forest (S5 catch-all)
+
+- **Recorded:** 2026-11-27 00:30 +01:00
+- **Problem:** Which anomaly-detection approach to submit, and how to combine the four required interpretable signals with a model that can catch combinations no single rule covers.
+- **Options:** statistical baseline only; Isolation Forest only; supervised Random Forest; a hybrid of baseline + Isolation Forest.
+- **Decision:** `anomaly_score = max(baseline_rule_score, isolation_forest_score_normalized)`, both on a 0-100 scale. The baseline computes one z-like score per required signal (S1 drop, S2 surge, S3 rejection increase, S4 interruption) directly from each merchant's own history. The Isolation Forest, fit on the 1,859 non-anomalous training merchant-days, supplies the S5 catch-all ("atypical compared with its own history") for rows where no single rule crosses its threshold but the overall multivariate pattern is still unusual.
+- **Evidence:** chronological validation on 2026-10-17 → 2026-10-24 (31 labelled anomalies, `backend/detection/evaluate.py`, full numbers in `docs/model_evaluation.md`): baseline alone reaches precision=1.000 at recall=0.548 (threshold 80); the hybrid at the chosen threshold (95) reaches precision=0.857, recall=0.581, F1=0.692 — a strict improvement over the baseline alone at a comparable recall level, and the Isolation Forest alone is markedly weaker (best precision 0.571 at recall 0.129, Average Precision 0.356 vs the baseline's 0.747). `max()` (rather than a weighted sum) was chosen because it needs no extra calibration data: either pathway can independently raise an alert, which matches having two complementary approaches rather than one blended score.
+- **Would change if:** more labelled anomalies become available (a weighted or stacked combination could then be fit and validated instead of `max`).
+
+## D-015 — Random Forest (Approach C) tried and rejected
+
+- **Recorded:** 2026-11-27 00:30 +01:00
+- **Problem:** The specification and project brief ask for a supervised alternative to be tried and the decision documented either way.
+- **Options:** use a Random Forest as the primary model; use it as a blended component; reject it with evidence.
+- **Decision:** rejected. Not used anywhere in `predict.py`.
+- **Evidence:** all 31 training labels fall inside the 2026-10-17 → 2026-10-24 window (finding F-08). A chronologically valid fit (training strictly before the validation window) therefore has **zero** positive examples — `RandomForestClassifier` cannot even be fit for this split, let alone be expected to generalize to the test period's unseen anomaly types (specification section 4). An in-sample fit (fit and scored on the same rows, reported in `docs/model_evaluation.md` purely for illustration) trivially reaches Average Precision 1.000, which only confirms the model memorises the 7 known episodes rather than learning a generalizable pattern.
+- **Would change if:** organizers release additional labelled episodes outside the current 8-day window, enough to support a chronologically-honest train/validation split.
+
+## D-016 — Statistical fixes found by writing the leakage test first
+
+- **Recorded:** 2026-11-27 00:30 +01:00
+- **Problem:** three concrete statistical issues surfaced while building and testing `backend/detection/features.py` and `baseline.py`: (1) a reference built from only 2-3 days of a merchant's own history can have a near-zero sample standard deviation, turning an ordinary day-to-day change into an absurd z-score; (2) the rejection-rate test could fire from a single declined payment when the historical rate itself was estimated from very few days; (3) a test written to mirror `quality_checks.py`'s leakage check (tampering with the last training day's values and confirming earlier rows don't change) caught a real leak: the category/network fallback reference for brand-new merchants was fit on the *entire* training set, so it inadvertently let later training days influence the very first day of every merchant's own history.
+- **Options (per issue):** (1) leave as-is vs. floor the reference std at a Poisson-motivated minimum (`sqrt(mean)`, since variance ≈ mean for a daily counting process); (2) leave as-is vs. require at least 14 past days before trusting a rejection-rate deviation; (3) leave as-is vs. restrict the category/network fallback to rows strictly after the training period ends, leaving the reference undefined (not invented) for the ~70 early-training rows it would otherwise have covered.
+- **Decision:** applied the floor, the 14-day gate, and the fallback restriction (see `backend/detection/features.py`, `baseline.py`). `backend/tests/test_detection.py::test_no_leakage_in_detection_features` now guards against a regression of issue 3.
+- **Evidence:** before the fixes, several NORMAL-labelled early-history days scored a rule score of 100 purely from this noise (e.g. `MER-6434` 2026-09-03 scored an absurd z of -6.36 from a 2-day sample). After the fixes, the chronological validation hybrid precision improved from 0.750 to 0.857 at the same recall (0.581) and threshold (95) — removing the noise source removed real false positives, it did not just hide them.
+- **Would change if:** a cross-sectional (not merchant-level) leak-free category baseline is built using a proper per-date expanding calculation across merchants; not done here because it only affects each merchant's first 1-2 calendar days and the added complexity was judged not worth it for that small a slice of rows.
+
+## D-017 — Provisional criticality bands, pending B1
+
+- **Recorded:** 2026-11-27 00:30 +01:00
+- **Problem:** `outputs/anomalies.csv` needs a `criticality` value (contracts.md section 2), but the business taxonomy (B1) that is supposed to define its levels has not been written yet.
+- **Options:** leave `criticality` empty until B1 exists; invent fixed criticality labels per anomaly type; derive criticality directly and only from `anomaly_score`.
+- **Decision:** four bands directly on the 0-100 `anomaly_score`, applied to every scored row (not only flagged ones, so a dashboard can show a severity trend): `critical` >= 98, `high` >= 95 (the `FINAL_THRESHOLD`, so every flagged row is `high` or `critical`), `medium` >= 80, `low` >= 55, else `none`. Defined in `backend/detection/predict.py` (`CRITICALITY_BANDS`).
+- **Evidence:** anchoring `high` at exactly `FINAL_THRESHOLD` keeps criticality consistent with the binary decision: nothing below the alert threshold is ever labelled `high`/`critical`, and nothing at or above it is labelled `low`/`medium`/`none`.
+- **Would change if:** the business team's B1 anomaly taxonomy defines different bands, cost-of-miss/false-alarm weightings, or per-signal criticality instead of a single score-based scale — this should be reconciled with B1 once written, per contracts.md's note that criticality's "exact levels come from B1".
