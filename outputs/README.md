@@ -8,6 +8,10 @@ unverified results.
 |---|---|---|
 | `anomalies.csv` | `backend/detection/predict.py` | One row per scored merchant-day, with evidence |
 | `y_pred_anomalies.csv` | `backend/detection/predict.py` | **Official submission file** |
+| `forecasts.csv` | `backend/forecast/forecast.py` | 7-day forecast per merchant, with intervals and alerts |
+| `forecast_network.csv` | `backend/forecast/forecast.py` | 7-day network-wide forecast |
+| `forecast_backtest.csv` | `backend/forecast/forecast.py` | Backtest metrics of every forecast method |
+| `forecast_summary.json` | `backend/forecast/forecast.py` | Chosen method and fitted parameters |
 | `incidents.csv` | `backend/incidents/build_incidents.py` | One row per incident (shared or single-merchant) with its evidence (E4) |
 | `incident_members.csv` | `backend/incidents/build_incidents.py` | The model-flagged merchant-days of each incident (E4) |
 | `incident_priority.csv` | `backend/incidents/build_priorities.py` | One row per incident: status, priority components, rank within its split, suggested role and action (E3). Joined to `incidents.csv` on `incident_id` |

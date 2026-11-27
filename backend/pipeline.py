@@ -21,6 +21,7 @@ STAGES = [
     ("Data preparation", BACKEND / "data" / "prepare_data.py", True),
     ("Data quality checks", BACKEND / "data" / "quality_checks.py", True),
     ("Anomaly detection", BACKEND / "detection" / "predict.py", False),
+    ("Activity forecast (E1)", BACKEND / "forecast" / "forecast.py", False),
     ("Incident detection", BACKEND / "incidents" / "build_incidents.py", False),
     ("Incident prioritization", BACKEND / "incidents" / "build_priorities.py", False),
 ]
