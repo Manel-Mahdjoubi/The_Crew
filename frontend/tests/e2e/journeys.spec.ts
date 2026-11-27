@@ -1,8 +1,8 @@
 // Main user journeys against the REAL API. Expected values are fetched from the API in each test,
 // never hard-coded, so the tests follow the data when the pipeline is rerun.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { API, resolvePath } from "./incidents";
 
-const API = "http://127.0.0.1:8000";
 const CARD = /\b\d{4} \d{2}\*\* \*{4} \d{4}\b/;
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -143,7 +143,8 @@ test("empty results explain what to do", async ({ page }) => {
   await expect(page.getByText("No incidents match these filters")).toBeVisible();
 });
 
-test("normal use has no console errors, failed requests or API error responses", async ({ page }) => {
+test("normal use has no console errors, failed requests or API error responses", async ({ page, request }) => {
+  const shared = (await resolvePath(request, "/incidents/:shared")).split("/").pop();
   const problems: string[] = [];
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
@@ -152,25 +153,25 @@ test("normal use has no console errors, failed requests or API error responses",
   const apiCalls: string[] = [];
   page.on("request", (r) => { if (r.url().includes("/api/")) apiCalls.push(new URL(r.url()).pathname); });
 
-  for (const path of ["/", "/incidents", "/incidents/INC-033", "/anomalies", "/anomalies/MER-7175/2026-10-25",
+  for (const path of ["/", "/incidents", `/incidents/${shared}`, "/anomalies", "/anomalies/MER-7175/2026-10-25",
     "/merchants", "/merchants/MER-7175", "/merchants/MER-7175?tab=transactions", "/method"]) {
     await ready(page, path);
   }
   await expect(page.getByTestId("api-status")).toHaveCount(0);
   expect(problems).toEqual([]);
   // Every request goes to the one configured API origin.
-  for (const endpoint of ["/api/health", "/api/filters", "/api/dashboard", "/api/incidents", "/api/incidents/INC-033",
+  for (const endpoint of ["/api/health", "/api/filters", "/api/dashboard", "/api/incidents", `/api/incidents/${shared}`,
     "/api/anomalies", "/api/anomalies/MER-7175/2026-10-25", "/api/merchants", "/api/merchants/MER-7175", "/api/transactions"]) {
     expect(apiCalls, endpoint).toContain(endpoint);
   }
 });
 
-const ROUTES = ["/", "/incidents", "/incidents/INC-033", "/incidents/INC-036", "/anomalies", "/anomalies/MER-7175/2026-10-25",
+const ROUTES = ["/", "/incidents", "/incidents/:shared", "/incidents/:active", "/anomalies", "/anomalies/MER-7175/2026-10-25",
   "/merchants", "/merchants/MER-7175", "/merchants/MER-7175?tab=transactions", "/method"];
 
-test("no forbidden wording or card data on any page", async ({ page }) => {
+test("no forbidden wording or card data on any page", async ({ page, request }) => {
   for (const path of ROUTES) {
-    await ready(page, path);
+    await ready(page, await resolvePath(request, path));
     const text = await page.locator("body").innerText();
     expect(text.toLowerCase(), path).not.toContain("fraud");
     expect(text, path).not.toMatch(CARD);

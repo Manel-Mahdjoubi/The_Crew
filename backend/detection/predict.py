@@ -18,8 +18,9 @@ combinations no single rule catches. A supervised classifier (Approach C)
 was tried and rejected -- see evaluate.py for why.
 
 FINAL_THRESHOLD = 95 was chosen from the validation run: at this threshold
-the hybrid scores precision=0.857, recall=0.581, F1=0.692 on the 2026-10-17
-to 2026-10-24 validation window (31 labelled anomalies), comfortably above
+the hybrid scores precision=0.947, recall=0.581, F1=0.720 on the 2026-10-17
+to 2026-10-24 validation window (31 labelled anomalies; figures re-run after
+the D-030 amount rule, previously 0.857 / 0.581 / 0.692), comfortably above
 the specification's 0.40 precision floor (section 8), favouring precision
 per decision D-004. This is NOT a calibrated probability.
 """

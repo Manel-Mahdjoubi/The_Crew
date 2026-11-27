@@ -42,13 +42,13 @@ Working tree: clean (this status update is committed on top of `dbb66ee`).
 | Area | What exists | Where |
 |---|---|---|
 | Data preparation | Cleaning, merchant-day calendar (zero-activity days kept), past-only features, negative amounts converted to positive, 66 quality checks | `backend/data/`, `data/processed/`, D-001–D-011, D-030 |
-| Anomaly detection | Hybrid: statistical baseline S1–S4 + Isolation Forest S5, score 0–100, threshold 95, provisional criticality bands, explanations; validation report | `backend/detection/`, `docs/model_evaluation.md`, D-014–D-017 |
-| Submission file | `outputs/y_pred_anomalies.csv`, 711 template rows, verified before writing | `backend/detection/predict.py` |
+| Anomaly detection | Hybrid: statistical baseline S1–S4 + Isolation Forest S5, score 0–100, threshold 95, provisional criticality bands, explanations; validation report (after D-030: precision 0.947, recall 0.581, F1 0.720) | `backend/detection/`, `docs/model_evaluation.md`, D-014–D-017 |
+| Submission file | `outputs/y_pred_anomalies.csv`, 711 template rows (38 flagged after D-030), verified before writing | `backend/detection/predict.py` |
 | Data API | `/api/health`, `/api/filters`, `/api/dashboard`, `/api/merchants`, `/api/merchants/{id}`, `/api/transactions` | `backend/api/`, D-018 |
 | Anomaly API | `/api/anomalies` (default `split=test`, `is_anomaly=1`), `/api/anomalies/{merchant_id}/{date}`; missing file → empty/404, invalid file → 500 | `backend/api/{outputs,routes}/anomalies.py`, `schemas_anomalies.py` |
 | Incident API | `/api/incidents` (E4 `incidents.csv` joined with E3 `incident_priority.csv`; default `split=test` in rank order; filters `split`, `status`, `scope`, `incident_type`, `min_priority`, `merchant_id`, date overlap; sort and paging) and `/api/incidents/{id}` (adds members with their anomaly rows); missing files → empty/404, incomplete or invalid → 500 | `backend/api/{outputs,routes}/incidents.py`, `schemas_incidents.py`, contracts §5 |
-| E4 incident correlation | Rules R1–R4; 38 incidents (test: 1 shared + 17 single-merchant; train: 0 + 20); `incidents.csv`, `incident_members.csv` | `backend/incidents/{evidence,correlation,build_incidents}.py`, D-020–D-024 |
-| E3 prioritization | Status per split (frozen-reference recovery), transaction estimates, 4 components, weighted priority, strict per-split rank, owner, action, reasons; `incident_priority.csv` (test rank 1: INC-036, active interruption) | `backend/incidents/{prioritization,build_priorities}.py`, D-025–D-029 |
+| E4 incident correlation | Rules R1–R4; 34 incidents (test: 1 shared + 16 single-merchant; train: 0 + 17), regenerated after D-030; `incidents.csv`, `incident_members.csv` | `backend/incidents/{evidence,correlation,build_incidents}.py`, D-020–D-024 |
+| E3 prioritization | Status per split (frozen-reference recovery), transaction estimates, 4 components, weighted priority, strict per-split rank, owner, action, reasons; `incident_priority.csv` (test rank 1: INC-032, active interruption at MER-6434) | `backend/incidents/{prioritization,build_priorities}.py`, D-025–D-029 |
 | Pipeline | 5 stages, `python backend/pipeline.py`; outputs reproduce byte-identically | `backend/pipeline.py` |
 | Tests | **292 passing** (`pytest backend/tests`), 1 warning: data API 25, anomaly API 51, incident API 45, data pipeline 4, detection 11, E4 97, E3 59 | `backend/tests/` |
 | Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, decision log (28 entries), `CLAUDE.md`, this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
@@ -119,10 +119,11 @@ Nothing is half-done in code. The frontend implementation plan has been proposed
 |---|---|
 | Two explanation engines | `backend/detection/explanations.py` (used by the model) vs the unmerged `feature/explanations` module. Team must choose before merging; that branch also uses D-019 |
 | Detector misses most drops (S1) | e.g. labelled MER-8410 drop: 0 of 3 days flagged; 12 of 31 labelled train days unflagged |
-| First-week S5 false alarms in train | 81 of 83 train S5 flags fall in 1–7 Sep (short history); E4 excludes them |
+| First-week S5 false alarms in train | 83 of 84 train S5 flags fall in 1–7 Sep (short history); E4 excludes them |
 | Validation is optimistic | Threshold chosen on the same 8-day labelled window used to report metrics |
 | Hard-coded holiday date | `PUBLIC_HOLIDAYS = {"2026-11-01"}` in `backend/detection/features.py`, without a cited source |
-| Score saturation | 15 of 38 incidents have `max_anomaly_score = 100` (E3 deliberately does not use it) |
+| Score saturation | 15 of 34 incidents have `max_anomaly_score = 100` (E3 deliberately does not use it) |
+| Incident IDs renumbered by D-030 | E4 IDs are a gap-free sequence, so removing 4 incidents shifted later IDs (e.g. the active MER-6434 interruption was INC-036, now INC-032). Do not hard-code incident IDs |
 | Provisional parameters | Criticality bands (D-017), E4 thresholds (D-022), E3 weights/bases/thresholds (D-026–D-028), roles (D-029) |
 | Contracts not agreed | `contracts.md` §2, §4, §4b, §4c, §5 are proposed / awaiting team agreement; §2 lacks the score range, threshold and type vocabulary |
 | `docs/architecture.md` outdated | Data flow and ownership table stop at `incidents.csv` (no `incident_members.csv`, no E3 stage) |

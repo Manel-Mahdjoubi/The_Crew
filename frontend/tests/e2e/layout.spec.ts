@@ -1,17 +1,18 @@
 // Responsive checks: runs on the desktop, tablet and mobile projects (see playwright.config.ts).
 import { expect, test } from "@playwright/test";
+import { resolvePath } from "./incidents";
 
-const ROUTES = ["/", "/incidents", "/incidents/INC-033", "/anomalies", "/merchants", "/merchants/MER-7175", "/method"];
+const ROUTES = ["/", "/incidents", "/incidents/:shared", "/anomalies", "/merchants", "/merchants/MER-7175", "/method"];
 
 for (const path of ROUTES) {
-  test(`no horizontal page overflow on ${path}`, async ({ page }, info) => {
-    await page.goto(path);
+  test(`no horizontal page overflow on ${path}`, async ({ page, request }, info) => {
+    await page.goto(await resolvePath(request, path));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
     // Wide tables scroll inside their own container; the page itself must not.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${info.project.name} ${path}`).toBeLessThanOrEqual(1);
-    const name = path === "/" ? "overview" : path.slice(1).replaceAll("/", "-");
+    const name = path === "/" ? "overview" : path.slice(1).replaceAll("/", "-").replace(":", "");
     await page.screenshot({ path: `tests/screenshots/${info.project.name}-layout-${name}.png`, fullPage: false });
   });
 }

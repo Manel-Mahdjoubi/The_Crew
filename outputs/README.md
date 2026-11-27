@@ -20,3 +20,9 @@ The incident files and their rules are described in
 [docs/contracts.md](../docs/contracts.md) §3.
 
 These files contain no card data.
+
+**Current version:** regenerated on 2026-11-27 after decision D-030 (negative
+transaction amounts converted to positive during cleaning). Compared with the
+earlier files: 38 flagged test days instead of 39, 34 incidents instead of 38,
+and incident IDs renumbered. Do not hard-code incident IDs; look them up
+through the API. Details are in `docs/decision_log.md` (D-030).
