@@ -59,6 +59,16 @@ def data():
     return tables, load_anomalies(OUTPUTS)
 
 
+@pytest.fixture(scope="module")
+def baseline_data(v1_baseline_outputs):
+    """
+    The same tables built from the V1 baseline detector (conftest.py). The production detector (D-039) raises no
+    S5 alert, so outputs/ holds no MERCHANT_ATYPICAL incident; the baseline output does, so the "atypical
+    incidents are informational and never emailed" rule is still checked on real data instead of skipping.
+    """
+    return load_incidents(v1_baseline_outputs), load_anomalies(v1_baseline_outputs)
+
+
 def alert_for(data, incident_type=None, split="test", eligible=True):
     tables, anomalies = data
     rows = tables.incidents[(tables.incidents["split"] == split)]
@@ -162,13 +172,18 @@ def test_values_are_html_escaped(data):
 
 
 @needs_outputs
-def test_shared_incident_wording_and_informational_incidents(data):
-    tables, _ = data
+def test_shared_incident_wording_and_informational_incidents(data, baseline_data):
+    tables, anomalies = data
     if (tables.incidents["scope"] == "shared").any():
         shared = alert_for(data, "CHANNEL_REJECTION")
         _, html, _ = render(shared, "http://localhost:5173")
         assert "possible shared incident" in html.lower() and "does not establish a common cause" in html
-    atypical = alert_for(data, "MERCHANT_ATYPICAL", eligible=False)
+    # Every atypical incident is informational, on any output: none in the current outputs (D-039) ...
+    for source_tables, source_anomalies in ((tables, anomalies), baseline_data):
+        for _, row in source_tables.incidents[source_tables.incidents["incident_type"] == "MERCHANT_ATYPICAL"].iterrows():
+            assert not build_alert(row, source_tables.members, source_anomalies).eligible, row["incident_id"]
+    # ... and on the V1 baseline output, where such incidents do exist, the rule is checked on a real one.
+    atypical = alert_for(baseline_data, "MERCHANT_ATYPICAL", eligible=False)
     assert atypical.severity is None and atypical.evidence is None
     assert "informational" in atypical.ineligible_reason
 
@@ -334,11 +349,14 @@ def test_send_endpoint_provider_failure_returns_502(client, data, monkeypatch):
 
 
 @needs_outputs
-def test_send_endpoint_rejects_informational_and_unknown_incidents(client, data, monkeypatch):
+def test_send_endpoint_rejects_informational_and_unknown_incidents(client, baseline_data, v1_baseline_outputs,
+                                                                   monkeypatch):
     c, sender = client
     for k, v in GOOD.items():
         monkeypatch.setenv(k, v)
-    atypical = alert_for(data, "MERCHANT_ATYPICAL", eligible=False)
+    # An atypical incident exists only in the V1 baseline output (see baseline_data), so the API reads that folder.
+    c.app.state.outputs_dir = v1_baseline_outputs
+    atypical = alert_for(baseline_data, "MERCHANT_ATYPICAL", eligible=False)
     assert c.post(f"/api/incidents/{atypical.incident_id}/email-alert", headers=ACTION).status_code == 409
     assert c.post("/api/incidents/INC-999/email-alert", headers=ACTION).status_code == 404
     assert sender.calls == []
