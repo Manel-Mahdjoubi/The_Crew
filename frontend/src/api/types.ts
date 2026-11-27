@@ -235,6 +235,29 @@ export interface IncidentDetail extends Incident {
 
 export type NotedPage<T> = Page<T> & { note: string };
 
+// --- Email alerts: GET /api/alerts/email/status, POST /api/incidents/{id}/email-alert -------
+// Copied from backend/api/routes/alerts.py. Never contains the API key or full addresses.
+
+export interface EmailStatus {
+  configured: boolean;
+  message: string;
+  missing: string[];
+  problems: string[];
+  recipients: string[];   // masked, e.g. a***@example.com
+  auto_send: boolean;
+  provider: string;
+}
+
+export interface EmailSent {
+  status: "sent";
+  incident_id: string;
+  severity: string;
+  recipients: string[];   // masked
+  provider_id: string;
+  sent_at: string;
+  historical: boolean;
+}
+
 // --- Forecast (extension E1): GET /api/forecast* ------------------------------------------
 // Copied from backend/api/schemas_forecast.py.
 

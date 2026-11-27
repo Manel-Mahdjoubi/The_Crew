@@ -12,14 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import CORS_ORIGINS, PROCESSED_DIR
-from .routes import anomalies, dashboard, forecast, incidents, merchants, meta, transactions
+from .routes import alerts, anomalies, dashboard, forecast, incidents, merchants, meta, transactions
 from .store import load_store
 
 # Each area of the API is one router module. A model output (anomalies,
 # incidents, forecast) is added as a new module in backend/api/routes/ and
 # appended here; see backend/api/README.md, "Adding a model output".
 ROUTERS = [meta.router, dashboard.router, merchants.router, transactions.router, anomalies.router,
-           incidents.router, forecast.router]
+           incidents.router, forecast.router, alerts.router]
 
 
 def create_app(processed_dir=PROCESSED_DIR) -> FastAPI:
@@ -29,7 +29,7 @@ def create_app(processed_dir=PROCESSED_DIR) -> FastAPI:
         description="Read-only API over the cleaned SATIM datasets. No card data is ever returned.",
     )
     app.state.store = load_store(processed_dir)
-    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
 
     @app.exception_handler(RequestValidationError)
     async def bad_request(_, exc: RequestValidationError):
