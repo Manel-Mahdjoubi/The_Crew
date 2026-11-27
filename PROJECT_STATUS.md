@@ -1,41 +1,23 @@
 # Project status
 
-_Last updated: 2026-11-27, on branch `feature/backend-api` at `dbb66ee`. Update this file whenever a
-feature is finished, started or found broken._
+_Last updated: 2026-11-27, when the final version was pushed to `main` from `feature/forecast-integration`.
+Update this file whenever a feature is finished, started or found broken._
 
 ## Current phase
 
-The backend is complete for the MVP: pipeline, anomaly detection, data, anomaly and incident API, and
-two extensions (E4 incident correlation and E3 prioritization), all committed on `feature/backend-api`.
-**Nothing from this branch is pushed or merged into `main` yet.** Next phase: the frontend (plan
-proposed, awaiting approval). The business pack (B1–B4) has not started.
+The platform is complete for the MVP and is **on `main`**: pipeline, the V1 hybrid detector and its results,
+the data, anomaly, incident and forecast API, the frontend (every page, SATIM look, notification centre) and
+three extensions (E1 forecast, E3 prioritization, E4 incident correlation). The business pack (B1–B4) and
+the demo preparation have not started.
 
 ### Git state
 
 | Branch | Position | Notes |
 |---|---|---|
-| `main` (local = GitHub) | `6bd5082` | Data preparation only (PR #1) |
-| `feature/project-structure` | local `4067e6b`, GitHub `1ca2c70` | Structure + model; local is 1 commit ahead (not pushed) |
-| `feature/backend-api` (current) | `dbb66ee` | Structure + model + data API + anomaly API + E4 + E3 + incident API. **Never pushed** |
-| `origin/feature/model` | `4067e6b` | Detection model (teammate; may keep changing) |
-| `origin/feature/api` | `0aa586a` | Data API (teammate; merged into `feature/backend-api`) |
-| `origin/feature/explanations` | `802d9a2` | Explanation module (teammate); merged into `feature/frontend` through `feature/forecast-integration`, not connected to the detector (see issues) |
-
-Commits on `feature/backend-api` after `main`:
-
-```text
-dbb66ee feat: add incident API endpoints
-1f78478 docs: add CLAUDE.md, project status and decisions summary
-2d1a121 feat: implement incident prioritization (E3)
-9def8c8 feat: implement cross-merchant incident correlation (E4)
-9cd3859 feat: add anomaly prediction API endpoints
-2241ee4 Merge feature/api: read-only FastAPI backend into feature/backend-api
-0aa586a feat: add read-only FastAPI backend over the cleaned datasets   (teammate)
-4067e6b first version before testing data                              (teammate: model)
-1ca2c70 chore: organize project structure and add pipeline entry point
-```
-
-Working tree: clean (this status update is committed on top of `dbb66ee`).
+| `main` (GitHub) | same as `feature/forecast-integration` | The final version: V1 hybrid detector and its results (38 flagged test days, 17 test incidents), full API, frontend, E1, E3, E4; no email alerts |
+| `feature/forecast-integration` | pushed | The branch the final version was pushed from |
+| `origin/feature/final-integration` | `f7ad932` | Manel's integration: statistical detector, forecast using its flags, email alerts, frontend fixes. It was on `main` (`72b6661`) and was replaced on 2026-11-27 by this version. It is recorded as merged, so a plain merge will not bring its files back: restoring it means reverting the merge commit or checking out its files |
+| `origin/feature/explanations` | `802d9a2` | Explanation module (teammate); merged through `feature/forecast-integration`, not connected to the detector (see issues) |
 
 ## Implemented (verified in code and tests)
 
@@ -50,8 +32,8 @@ Working tree: clean (this status update is committed on top of `dbb66ee`).
 | E4 incident correlation | Rules R1–R4; 34 incidents (test: 1 shared + 16 single-merchant; train: 0 + 17), regenerated after D-030; `incidents.csv`, `incident_members.csv` | `backend/incidents/{evidence,correlation,build_incidents}.py`, D-020–D-024 |
 | E3 prioritization | Status per split (frozen-reference recovery), transaction estimates, 4 components, weighted priority, strict per-split rank, owner, action, reasons; `incident_priority.csv` (test rank 1: INC-032, active interruption at MER-6434) | `backend/incidents/{prioritization,build_priorities}.py`, D-025–D-029 |
 | Pipeline | 5 stages, `python backend/pipeline.py`; outputs reproduce byte-identically | `backend/pipeline.py` |
-| Tests | **292 passing** (`pytest backend/tests`), 1 warning: data API 25, anomaly API 51, incident API 45, data pipeline 4, detection 11, E4 97, E3 59 | `backend/tests/` |
-| Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, decision log (28 entries), `CLAUDE.md`, this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
+| Tests | **360 passing, 4 skipped** (`pytest backend/tests`, 1 warning); **74 browser tests** passing (`npx playwright test` in `frontend/`: desktop, tablet, mobile) | `backend/tests/`, `frontend/tests/e2e/` |
+| Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, forecast evaluation, decision log (40 entries), `CLAUDE.md`, this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
 
 ## Session log — 2026-11-27
 
@@ -100,10 +82,10 @@ Not changed this session: the detection model and its outputs, data preparation,
 - **Integration happens on `feature/backend-api`**, which now contains the model, both API parts, E4 and E3. It replaces `feature/project-structure` as the branch to push and open the PR from.
 - **Decision numbering skips D-019**, which the unmerged `feature/explanations` branch uses.
 
-## In progress
+## Latest changes (now on `main`)
 
-**On `feature/forecast-integration` (2026-11-27)** — the SATIM look below is pushed (`185f1a0`, `87ab9a3`,
-`03ca043`, D-039). Merged after it and pushed to `feature/forecast-integration`: manel's
+**From `feature/forecast-integration` (2026-11-27)** — the SATIM look below (`185f1a0`, `87ab9a3`,
+`03ca043`, D-039). Merged after it: manel's
 `feature/email-notification`, adapted to the SATIM look. Its **notification centre** stays: the bell sits in a
 white top bar (desktop) and the white header (mobile), her components use the SATIM tokens, one favicon (SATIM),
 and the guide describes Notifications. Its **email alerts were then removed** at the user's request because they
@@ -143,26 +125,25 @@ email stage are gone, and the API is read-only again. Manel's own branch still h
 | `docs/architecture.md` outdated | Data flow and ownership table stop at `incidents.csv` (no `incident_members.csv`, no E3 stage) |
 | Stale outputs after failure | A failed E3/E4 build writes nothing, so older output files remain until the next successful run |
 | Dependency warning | Starlette warns that `httpx` is deprecated for its test client (`httpx2`) |
-| Not shared with the team | `feature/backend-api` exists only locally; teammates cannot see E3, E4 or the anomaly and incident API yet |
+| Another detector exists outside `main` | The statistical detector on `origin/feature/final-integration` reports F1 0.892 against V1's 0.720 on the labelled window (its own report; development evidence, not a hold-out). It is not on `main`, and the dashboard does not show its results (57 flagged test days, 26 test incidents). Adopting it is a team decision |
 | Incident detail depends on the anomaly file | If `anomalies.csv` is invalid, `/api/incidents/{id}` returns 500 (it shares the anomaly loader); if missing, member anomaly fields are null |
 
 ## Next recommended tasks
 
-1. Push `feature/backend-api` (with approval) so teammates can review and build on it.
-2. Approve the frontend plan (21st.dev key, branch, stack, design direction), then build the frontend MVP:
-   overview, incidents queue and detail, anomalies, merchants and transactions (talks to the API only).
-3. Decide the explanation-engine question with the model and API teammates.
-4. Business pack B1–B4, then replace E3's stand-ins (impact order, roles) with a new decision entry.
-5. Update `docs/architecture.md`, get team agreement on the contracts, and open the PR to `main`.
+1. Business pack B1–B4 (D5), then replace E3's stand-ins (impact order, roles) with a new decision entry.
+2. Demo and Q&A preparation (D6).
+3. Update `docs/architecture.md` and get team agreement on the contracts.
+4. Decide as a team which detector to present: V1 (on `main`) or the statistical detector (see known issues).
+5. Decide the explanation-engine question (connect `backend/explanations/` or not).
 
 ## Remaining MVP milestones (specification §9)
 
 | Deliverable | Status |
 |---|---|
-| D1 Working web platform | 🟡 backend, full API and frontend (all pages, forecast, SATIM look) done; final review and merge to `main` pending |
+| D1 Working web platform | ✅ backend, full API and frontend (all pages, forecast, SATIM look, notification centre), on `main` |
 | D2 AI engine | ✅ model, alternative tried, validation report (limitations above) |
-| D3 Source code and predictions | ✅ pipeline, README, `y_pred_anomalies.csv` (not yet on `main`) |
-| D4 Technical documentation | 🟡 contracts and decision log (28 entries, ≥ 8 required) current; architecture outdated |
+| D3 Source code and predictions | ✅ pipeline, README, `y_pred_anomalies.csv` (on `main`) |
+| D4 Technical documentation | 🟡 contracts and decision log (40 entries, ≥ 8 required) current; architecture outdated |
 | D5 Business pack B1–B4 | ❌ not started |
 | D6 Final demonstration | ❌ not started |
-| Extensions (E3 + E4) | ✅ both committed on `feature/backend-api` (not on `main`) |
+| Extensions (E1 + E3 + E4) | ✅ all three on `main` |
