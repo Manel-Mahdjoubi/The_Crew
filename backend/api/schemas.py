@@ -51,6 +51,11 @@ class MerchantOption(BaseModel):
     merchant_category: str
 
 
+class Holiday(BaseModel):
+    date: str
+    name: str
+
+
 class FilterOptions(BaseModel):
     merchants: list[MerchantOption]
     categories: list[str]
@@ -58,6 +63,8 @@ class FilterOptions(BaseModel):
     statuses: list[str]
     date_range: Period
     periods: dict[str, Period] = Field(description="'train' (labelled history) and 'test' (evaluation period)")
+    holidays: list[Holiday] = Field(description="Public holidays inside date_range, from the cited calendar "
+                                                "in backend/forecast/holidays.py (fixed-date holidays only)")
 
 
 # --- /api/dashboard ---------------------------------------------------------

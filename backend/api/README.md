@@ -20,7 +20,7 @@ uvicorn backend.api.main:app --reload --reload-dir backend   # from the reposito
 | Endpoint | Returns |
 |---|---|
 | `GET /api/health` | Status, the processed files loaded (row counts) and the date range |
-| `GET /api/filters` | Merchants, categories, channels, statuses, date range and train/test periods, to fill the UI filters |
+| `GET /api/filters` | Merchants, categories, channels, statuses, date range, train/test periods and the public holidays inside the date range (from `backend/forecast/holidays.py`), to fill the UI filters |
 | `GET /api/dashboard` | Network KPIs, a comparison with the previous period of the same length, the daily trend (every day, including zero days), and breakdowns by channel, category and status |
 | `GET /api/merchants` | One row per merchant: activity, amounts, rejection rate, active and zero-activity days. Supports `sort_by` and `order` |
 | `GET /api/merchants/{merchant_id}` | Merchant summary, daily series with historical references, and channel and status breakdowns |
