@@ -24,15 +24,24 @@ uvicorn backend.api.main:app --reload      # from the repository root
 | `GET /api/merchants` | One row per merchant: activity, amounts, rejection rate, active and zero-activity days. Supports `sort_by` and `order` |
 | `GET /api/merchants/{merchant_id}` | Merchant summary, daily series with historical references, and channel and status breakdowns |
 | `GET /api/transactions` | Paged transactions (`limit` ≤ 1000, `offset`, `status`, `order`). **No card data** |
+| `GET /api/anomalies` | Paged **model predictions** from `outputs/anomalies.csv`. By default only flagged days of the test period (`split=test`, `is_anomaly=1`), sorted by score. Filters: the common ones except `channel`, plus `split` (`test`/`train`/`all`), `is_anomaly` (`1`/`0`/`all`), `signal`, `anomaly_type`, `criticality`, `min_score`; `sort_by`, `order`, `limit`, `offset` |
+| `GET /api/anomalies/{merchant_id}/{date}` | One scored merchant-day (flagged or not) with its evidence and explanation; **404** if the merchant or the day is unknown |
 
 Common filters, validated the same way everywhere: `merchant_id`,
 `start_date`, `end_date` (inclusive, `YYYY-MM-DD`), `category`, `channel`.
 Invalid values return **400** `{"detail": "..."}`. An unknown merchant in a
 path returns **404**.
 
-**Not connected yet, on purpose:** anomaly detections, incidents and the
-forecast. Those models will be rerun before they are plugged in; see
-"Adding a model output" below.
+**Anomalies** are the detector's predictions, never the training labels:
+the anomaly module reads only `outputs/anomalies.csv`. While that file does
+not exist, the list is empty and the detail returns 404. If it exists but is
+invalid, both return **500** with the reason, never an empty result. The
+file is reloaded automatically when it changes (e.g. after a pipeline rerun).
+`channel` is rejected there, because anomalies are scored per merchant-day
+across all channels.
+
+**Not connected yet:** incidents and the forecast; see "Adding a model
+output" below.
 
 ## Structure
 
@@ -45,7 +54,9 @@ backend/api/
 ├── metrics.py        indicator calculations: pure pandas functions, no HTTP
 ├── serialize.py      DataFrame -> JSON (NaN -> null)
 ├── schemas.py        response models: the exact JSON shape of every endpoint
-└── routes/           one module per area: meta, dashboard, merchants, transactions
+├── schemas_anomalies.py  response models of the anomaly endpoints
+├── outputs/          loaders for model outputs (anomalies.py); None while a file is missing
+└── routes/           one module per area: meta, dashboard, merchants, transactions, anomalies
 ```
 
 Each layer has one job: routes validate input and assemble responses,
@@ -82,7 +93,7 @@ Each model gets **its own new files**, so teams never edit the same code:
 ## Tests
 
 ```bash
-pytest backend/tests/test_api.py
+pytest backend/tests
 ```
 
 They cover:

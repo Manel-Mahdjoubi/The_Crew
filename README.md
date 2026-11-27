@@ -77,9 +77,10 @@ uvicorn backend.api.main:app --reload
 ```
 
 Then open http://localhost:8000/docs to try every endpoint. The API serves
-the cleaned data (dashboard, merchants, transactions, filters). Anomalies,
-incidents and the forecast are added once their models are final; see
-[backend/api/README.md](backend/api/README.md).
+the cleaned data (dashboard, merchants, transactions, filters) and the
+anomaly detector's predictions (`/api/anomalies`, read from
+`outputs/anomalies.csv`). Incidents and the forecast are added once their
+modules exist; see [backend/api/README.md](backend/api/README.md).
 
 ## 6. Start the frontend
 
