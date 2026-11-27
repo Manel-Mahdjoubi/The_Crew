@@ -138,6 +138,31 @@ def compute_detector_statistics(df, dispersion):
 
     ref = out["ref_count"].to_numpy(dtype="float64")
     lam = np.clip(ref, MIN_LAMBDA, None)
+
+    # Weekday-adjusted expectation, used by the two VOLUME detectors only.
+    #
+    # The own reference is a trailing median across all seven weekdays, and a
+    # residual weekday structure survives that blending (references.
+    # weekday_factors documents the measurement: Friday/Saturday run +16.0%
+    # against the rest, p = 3.3e-17). S1 and S2_surge compare today's count
+    # against that expectation, so both need the weekday-correct value.
+    #
+    # S2_amount and S3 are untouched because the effect does not exist in their
+    # signals: on region A the weekend/weekday difference in log median amount
+    # gives p = 0.192 and in decline rate p = 0.429, neither significant. There
+    # is nothing there to correct, and correcting anyway would add noise.
+    #
+    # S4 is also left on the unadjusted reference. A multiplier does change
+    # P(X = 0), so this is a deliberate choice rather than a no-op: S4's
+    # treatment of irregular and low-volume merchants is the subject of its own
+    # separate piece of work, and changing its expectation here would confound
+    # the two. Recorded as a known inconsistency -- on a Friday, S1 and S4
+    # currently reason from slightly different expected volumes.
+    if "ref_count_weekday_adjusted" in out.columns:
+        ref_volume = out["ref_count_weekday_adjusted"].to_numpy(dtype="float64")
+    else:
+        ref_volume = ref
+    lam_volume = np.clip(ref_volume, MIN_LAMBDA, None)
     count = out["transaction_count"].to_numpy(dtype="float64")
     has_ref = np.isfinite(ref)
 
@@ -199,13 +224,16 @@ def compute_detector_statistics(df, dispersion):
     window_sum = np.empty(n_rows, dtype="float64")
     window_sum[chronological] = window_sum_sorted
 
-    single_drop = np.where(has_ref, _neg_log10(_nb_cdf(count, lam, phi_row)), np.nan)
+    single_drop = np.where(has_ref, _neg_log10(_nb_cdf(count, lam_volume, phi_row)), np.nan)
     sustained = np.where(
         has_ref & np.isfinite(window_sum),
-        _neg_log10(_nb_cdf(window_sum, SUSTAINED_WINDOW * lam, phi_row)),
+        _neg_log10(_nb_cdf(window_sum, SUSTAINED_WINDOW * lam_volume, phi_row)),
         np.nan,
     )
-    still_depressed = count < ref
+    # The recovery gate uses the same expectation the statistic does, so a day
+    # cannot be called "still depressed" against one reference and scored
+    # against another.
+    still_depressed = count < ref_volume
     sustained_gated = np.where(still_depressed, np.nan_to_num(sustained, nan=0.0), 0.0)
     out["S1_drop"] = np.where(has_ref,
                               np.fmax(np.nan_to_num(single_drop, nan=0.0), sustained_gated),
@@ -215,7 +243,7 @@ def compute_detector_statistics(df, dispersion):
     out["s1_window_sum"] = window_sum
 
     # ---- S2 (volume side): upper tail of the count --------------------------
-    out["S2_surge"] = np.where(has_ref, _neg_log10(_nb_sf(count, lam, phi_row)), np.nan)
+    out["S2_surge"] = np.where(has_ref, _neg_log10(_nb_sf(count, lam_volume, phi_row)), np.nan)
 
     # ---- S2 (amount side): robust shift in per-transaction amount -----------
     # A robust z-score of log(median_amount) against the merchant's own trailing

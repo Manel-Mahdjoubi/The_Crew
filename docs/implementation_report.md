@@ -5,7 +5,7 @@
 **Status:** Stages 1–3 of the approved order complete, plus the contactless rule
 and the statistical/business-rule separation. 1 data refresh verified. Stages
 4–10 not started.
-**Test suite:** 86 collected, 85 passed, 1 skipped.
+**Test suite:** 105 collected, 104 passed, 1 skipped.
 
 This report covers only what has been implemented. Nothing in it is a performance
 claim: no labelled data exists for the test period, and no independent evaluation
@@ -28,6 +28,7 @@ data files, and the original outputs are untouched.
 | `66f9b14` | This report | `docs/implementation_report.md` |
 | `57b87d1` | Statistical vs business-rule separation | `calibration.py`, `evaluate.py`, `predict.py`, `test_business_rules.py` |
 | `6d9e2c9` | Leakage tests T1–T6 | `test_leakage_v2.py` (new) |
+| `3f0ad1c` | Feature 1: weekday awareness | `references.py`, `detectors.py`, `predict.py`, `test_weekday.py` (new), `test_business_rules.py` |
 
 ### Exact locations
 
@@ -524,6 +525,178 @@ the file.
 
 ---
 
+## 6d. Feature 1 - Weekday-aware expected volume
+
+### The problem, and the evidence for it
+
+Before this change v2 had **no** weekday term: zero hits for `weekday`,
+`dayofweek`, `is_weekend` or `holiday` across all six scoring modules. The own
+reference is a trailing 28-day **median across all seven weekdays**, so every
+day was compared against one blended expectation.
+
+Measured on region A only (1,365 scored rows), as the ratio of actual count to
+the detector's own reference:
+
+| | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| mean ratio | 1.008 | 0.971 | 0.972 | 0.968 | **1.150** | **1.126** | 0.997 |
+
+- Kruskal-Wallis across the seven weekdays: **p = 5.7e-14**
+- Friday/Saturday against the rest: **+16.0%, p = 3.3e-17**
+- Stable across both halves of region A (Fri 1.153 -> 1.083, Sat 1.086 -> 1.108)
+
+So lambda was systematically about 9% too high on Tuesday-Thursday and 12% too
+low on Friday/Saturday. The 28-day median absorbs part of the weekly cycle but
+demonstrably not all of it.
+
+### Where the effect does not exist
+
+| Signal | Weekend vs weekday | p |
+|---|---|---:|
+| `log_median_amount` deviation | -0.015 vs +0.007 | **0.192** |
+| decline rate | 0.0283 vs 0.0256 | **0.429** |
+
+Neither is significant, so the correction is confined to the volume detectors.
+This was measured, not assumed.
+
+### Why pooled rather than per merchant or per category
+
+| Level | Observations available | Verdict |
+|---|---|---|
+| Per merchant per weekday | 4 or fewer in a 28-day window; 5-6 across all of region A | too few |
+| Per category | 22-88 weekend rows | adequate but see below |
+| Pooled network-wide | 175-210 rows per weekday | ample |
+
+Per-merchant factors vary genuinely - 0.938 to 1.514, with only 19 of 35 within
+0.10 of pooled - but a noisy correction is worse than a biased one at four
+observations. Category factors were measured and cluster at **1.096-1.200**
+around the pooled **1.160**, refining it by a few percent for materially more
+machinery, so pooled was chosen.
+
+Alternatives considered and rejected: empirical-Bayes shrinkage toward pooled
+(statistically the better answer to the heterogeneity, held in reserve should
+testing show harm to atypical merchants); `same_weekday_mean_count`, which
+already exists at `prepare_data.py:298` but is merchant-specific with a minimum
+of 2 observations, so it carries exactly the noise problem above.
+
+### What was implemented
+
+| File | Change |
+|---|---|
+| `references.py` | `weekday_factors(frame)` - seven factors, median of `count / own_ref_count` per weekday, normalised to mean exactly 1.0; `MIN_WEEKDAY_ROWS = 30` per weekday or the factor stays 1.0; partial coverage makes no correction at all |
+| `references.py` | `apply_weekday_factors(frame, factors)` - adds `weekday_factor` and `ref_count_weekday_adjusted`, leaving `ref_count` untouched so both stay inspectable |
+| `detectors.py` | `lam_volume` drives **`S1_drop` and `S2_surge` only**, including the recovery gate so a day cannot be judged "still depressed" against one reference and scored against another |
+| `predict.py` | Factors fitted on the calibration region and frozen, exactly as `pooled_dispersion` and the five thresholds already are |
+
+Fitted factors: Mon 0.9962, Tue 0.9094, Wed 0.9376, Thu 0.9196, **Fri 1.1276,
+Sat 1.1134**, Sun 0.9962 (mean 1.000000).
+
+**`S4_interruption` is deliberately left on the unadjusted reference.** A
+multiplier does change P(X = 0), so this is a real choice, not a no-op: S4's
+handling of irregular and low-volume merchants is its own separate piece of
+work, and changing its expectation here would confound the two. **Recorded as a
+known inconsistency** - on a Friday, S1 and S4 currently reason from slightly
+different expected volumes.
+
+### Measured effect
+
+| | Before | After |
+|---|---|---|
+| Region-A statistical alert rate | 1.74% | **1.74%** |
+| Test statistical alerts | 69 | **67** |
+| Test operational alerts | 412 | **412** |
+| Contactless rule violations | 371 | **371** |
+| Development precision | 0.875 | 0.853 |
+| Development recall | 0.903 | 0.935 |
+| Development F1 | 0.889 | 0.892 |
+| Development average precision | 0.948 | 0.955 |
+| Development DROP_VOLUME days | 8/11 | 9/11 |
+
+**The development figures are not the justification.** F1 moves 0.889 -> 0.892,
+precision falls while recall rises, and one extra true positive out of 31
+positives in 7 episodes is well inside noise. Selecting on that would be the
+tuning the brief forbids. The justification is that a highly significant,
+stable, well-sampled weekday structure exists and the detector ignored it. The
+figure that matters operationally is that **the false-alert rate does not
+move**.
+
+Note also that the audit's pre-implementation estimate differed slightly from
+the outcome - it predicted FP would stay at 4, where the real pipeline gives 5,
+because thresholds are refit on the adjusted statistics (S1_drop moved 2.457 ->
+2.386) and the quick simulation did not refit them.
+
+### Every changed row, and why
+
+Eight test-period rows changed their statistical flag - five lost, three
+gained. **All eight move in the direction the correction predicts**, which is
+the two-sided trade, not a free gain:
+
+| merchant | date | weekday | before | after | direction |
+|---|---|---|---|---|---|
+| MER-1000 | 2026-11-07 | Sat | surge 95.6 | 82.0 | Sat expectation raised, surge less extreme |
+| MER-3964 | 2026-10-30 | Fri | surge 95.1 | 70.9 | same |
+| MER-5446 | 2026-10-31 | Sat | surge 95.9 | 84.3 | same |
+| MER-5446 | 2026-11-03 | Tue | drop 95.8 | 85.5 | Tue expectation lowered, drop less extreme |
+| MER-6434 | 2026-11-05 | Thu | drop 95.1 | 74.0 | same |
+| MER-6928 | 2026-11-06 | Fri | 64.8 | drop 95.3 | Fri raised, drop more extreme |
+| MER-8904 | 2026-10-30 | Fri | 14.6 | drop 96.1 | same |
+| MER-8904 | 2026-11-03 | Tue | 84.2 | surge 95.2 | Tue lowered, surge more extreme |
+
+The largest move, MER-8904 on 2026-10-30, was hand-verified against scipy:
+count 18, reference 17.50, factor 1.1276, adjusted 19.73; the 3-day sum of 35
+against an expected 59.2 gives a sustained statistic of 2.994, reproduced
+exactly. The large *score* change is the non-linear score mapping either side
+of the threshold, not an error.
+
+### Tests
+
+19 new tests in `backend/tests/test_weekday.py`:
+
+- factors normalised to mean 1.0; a planted +30% lift recovered; **no pattern
+  invented where none exists** (spread below 0.10 on flat data)
+- neutral fallback below `MIN_WEEKDAY_ROWS`, on an empty frame, and on partial
+  weekday coverage
+- factors unchanged when labels are deleted, and independent of row order
+- `ref_count` preserved; row order preserved
+- **`S2_amount`, `S3_declined` and `S4_interruption` bit-identical** under any
+  factor
+- a caller that never applies factors gets the previous behaviour exactly
+- **a severe drop stays detectable on all seven weekdays**
+- **a merchant whose weekday pattern is inverted raises no false alert** - the
+  adversarial case for the pooled factor, built because 2 of 35 real merchants
+  show no weekend lift
+- a low-volume merchant (reference 2.0) is not destabilised
+- rows without a reference are unaffected
+- **no weekday is named in executable code** in any scoring module, checked on
+  the parsed syntax tree so documentation may still discuss weekdays
+- the fitted factors reproduce the audited pattern, and corrupting the
+  development window does not move them
+
+Suite: **104 passed, 1 skipped**. T1-T6 all still pass.
+
+One existing test was rewritten, not weakened:
+`test_statistical_alert_count_is_unchanged_by_the_rule` had hardcoded 69, which
+coupled a business-rule guarantee to the detector's tuning state and broke when
+the count legitimately became 67. It now asserts the invariant directly -
+remove the rule's column and statistical detection must be identical on every
+row - which is a stronger statement than the magic number was.
+
+### Limitations
+
+1. A pooled factor misfits the 16 of 35 merchants outside 0.10 of it, and
+   actively mis-corrects the 2 with no weekend lift. The adversarial test shows
+   no false alerts for an inverted merchant on synthetic data; that is not
+   proof for the real ones.
+2. Factors fitted on region A are in-sample for region A rows - the same
+   property phi and the thresholds already have. Region A is label-free, so
+   this is not label leakage.
+3. Two DROP_VOLUME days on Tue/Thu are no longer detected, and two Friday ones
+   now are. Whether that is a net gain cannot be established from 7 episodes.
+4. **Synthetic tests verify behaviour, not real-world performance.** Nothing
+   here is evidence of improved generalization.
+
+---
+
 ## 7. Test suite
 
 | File | Tests | Lines |
@@ -533,10 +706,11 @@ the file.
 | `test_detection_v2.py` | 30 | 687 |
 | `test_business_rules.py` (new) | 34 | 417 |
 | `test_leakage_v2.py` (new) | 7 | 289 |
-| **Total** | **86** | |
+| `test_weekday.py` (new) | 19 | 395 |
+| **Total** | **105** | |
 
-**85 passed, 1 skipped.** Baseline before this work: 40 collected, 39 passed, 1
-skipped.
+**104 passed, 1 skipped.** Baseline before this work: 40 collected, 39 passed,
+1 skipped.
 
 The skip is pre-existing: `test_all_quality_checks_pass` needs the raw official
 CSVs, which are permanently absent from the repository.
@@ -568,8 +742,8 @@ contactless count against the independently computed
 Current output hashes:
 
 ```
-b9172a2071d4d867b11cd08f75c30543ba349214c43ad95ffd1ba6f7de57db36  outputs/v2/anomalies.csv
-9756618c41432977b7ec0345c5524265c7777ffd1419f5dd1791d098640cf66f  outputs/v2/y_pred_anomalies.csv
+c9d318a24af9e1b6265822aaf02fa6655e211682d0b5246d3947e0bb3de55d47  outputs/v2/anomalies.csv
+9efd0c6a832183d1ffce11d6d832754528a98e9b2d48ff24affee889c037bd1f  outputs/v2/y_pred_anomalies.csv
 ```
 
 ---
@@ -618,7 +792,7 @@ review; evaluation refactoring and reproducibility manifest.
 
 ```bash
 git checkout feature/model-improvements    # base b411bc7
-pytest backend/tests -q                    # 85 passed, 1 skipped
+pytest backend/tests -q                    # 104 passed, 1 skipped
 pytest backend/tests/test_leakage_v2.py -v # the six leakage experiments
 python backend/detection/v2/predict.py     # writes outputs/v2/
 sha256sum outputs/v2/*.csv                 # compare against section 8

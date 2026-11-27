@@ -35,14 +35,14 @@ re-run and its figures could not be checked.
 | metric | Original | Configuration 6 | Rebuild |
 |---|---|---|---|
 | Code available to re-run | yes | NO | yes |
-| TP | 18 | 26 | 28 |
-| FP | 1 | 0 | 4 |
-| FN | 13 | 5 | 3 |
-| TN | 248 | 249 | 245 |
-| Precision | 0.947 | 1.000 | 0.875 |
-| Recall | 0.581 | 0.839 | 0.903 |
-| F1 | 0.720 | 0.912 | 0.889 |
-| Average precision | 0.699 | 0.939 | 0.948 |
+| TP | 18 | 26 | 29 |
+| FP | 1 | 0 | 5 |
+| FN | 13 | 5 | 2 |
+| TN | 248 | 249 | 244 |
+| Precision | 0.947 | 1.000 | 0.853 |
+| Recall | 0.581 | 0.839 | 0.935 |
+| F1 | 0.720 | 0.912 | 0.892 |
+| Average precision | 0.699 | 0.939 | 0.955 |
 | Tuning parameters | threshold chosen by max F1 on region B | threshold 95, reported as a flat 94-99 optimum | one: alpha=0.005, from an operational target |
 | Isolation Forest role | can alert (percentile-normalised) | reported corroboration-only | ranking only, cannot alert |
 
@@ -53,7 +53,7 @@ The original's statistical baseline *alone* (no forest) scores TP=16, FP=0, prec
 | version | precision | precision 95% CI | recall | recall 95% CI |
 |---|---|---|---|---|
 | Original (hybrid) | 0.947 | [0.754, 0.991] | 0.581 | [0.408, 0.736] |
-| Rebuild | 0.875 | [0.719, 0.950] | 0.903 | [0.751, 0.967] |
+| Rebuild | 0.853 | [0.699, 0.936] | 0.935 | [0.793, 0.982] |
 
 These are Wilson intervals and describe **sampling variability only**. They do not
 account for the three things that actually dominate the uncertainty here:
@@ -72,7 +72,7 @@ account for the three things that actually dominate the uncertainty here:
 
 | labelled type | days | Original (hybrid) | Rebuild |
 |---|---|---|---|
-| DROP_VOLUME | 11 | 1/11 | 8/11 |
+| DROP_VOLUME | 11 | 1/11 | 9/11 |
 | SPIKE_AMOUNT | 4 | 2/4 | 4/4 |
 | SPIKE_DECLINED | 6 | 6/6 | 6/6 |
 | INTERRUPTION | 6 | 6/6 | 6/6 |
@@ -89,11 +89,11 @@ more operationally meaningful figure:
 | MER-3964 | INTERRUPTION | 2026-10-18 | 6 | True | 0 | 6 | True | 0 | 6 |
 | MER-4705 | ATYPICAL_SURGE | 2026-10-20 | 4 | True | 0 | 3 | True | 0 | 4 |
 | MER-5940 | SPIKE_DECLINED | 2026-10-17 | 5 | True | 0 | 5 | True | 0 | 5 |
-| MER-8410 | DROP_VOLUME | 2026-10-22 | 3 | False | n/a | 0 | True | 2 | 1 |
+| MER-8410 | DROP_VOLUME | 2026-10-22 | 3 | False | n/a | 0 | True | 1 | 2 |
 | MER-9151 | DROP_VOLUME | 2026-10-17 | 8 | True | 2 | 1 | True | 0 | 7 |
 
 Episodes detected: original 6/7, rebuild 7/7.
-Mean detection delay among detected episodes: original 0.33 days, rebuild 0.29 days (0 = flagged on the episode's first day).
+Mean detection delay among detected episodes: original 0.33 days, rebuild 0.14 days (0 = flagged on the episode's first day).
 
 The one late detection is MER-8410's 3-day drop, found on its third day. That is a
 property of the data rather than a tunable: on its first two days the merchant recorded
@@ -107,8 +107,8 @@ at all, so the sustained window is not what causes it.
 | region | rows | flagged | alert rate | alerts per merchant-week | note |
 |---|---|---|---|---|---|
 | A — calibration | 1610 | 28 | 1.74% | 0.122 | all labels negative; the budget target |
-| B — development | 280 | 32 | 11.43% | 0.800 | contains 31 real positives, so a high rate is expected |
-| C — test | 711 | 69 | 9.70% | 0.679 | unlabelled; rate only, no precision possible |
+| B — development | 280 | 34 | 12.14% | 0.850 | contains 31 real positives, so a high rate is expected |
+| C — test | 711 | 67 | 9.42% | 0.660 | unlabelled; rate only, no precision possible |
 
 For comparison, the original hybrid raises 81 alerts on region A (5.03%, 0.352 per merchant-week).
 
@@ -135,9 +135,9 @@ merchant, and scoring it as one would be meaningless.
 
 | region | rows | statistical alerts | rule violations | both | operational total | rule rate |
 |---|---|---|---|---|---|---|
-| A — calibration | 1610 | 28 | 869 | 17 | 880 | 54.0% |
-| B — development | 280 | 32 | 162 | 15 | 179 | 57.9% |
-| C — test | 711 | 69 | 371 | 28 | 412 | 52.2% |
+| A — calibration | 1610 | 28 | 869 | 18 | 879 | 54.0% |
+| B — development | 280 | 34 | 162 | 16 | 180 | 57.9% |
+| C — test | 711 | 67 | 371 | 26 | 412 | 52.2% |
 
 These are counts of rule violations, not findings. A violation says a
 contactless transaction exceeded the permitted amount; it says nothing about
@@ -155,9 +155,8 @@ Nothing is omitted here.
 
 | merchant | date | labelled type | count | reference | score | S1 statistic | S2-amount statistic |
 |---|---|---|---|---|---|---|---|
-| MER-8410 | 2026-10-22 | DROP_VOLUME | 6 | 11 | 48.377 | 1.251 | 0 |
-| MER-8410 | 2026-10-23 | DROP_VOLUME | 5 | 11 | 69.661 | 1.802 | 0.050 |
-| MER-9151 | 2026-10-18 | DROP_VOLUME | 4 | 9.500 | 56.941 | 1.473 | 0.674 |
+| MER-8410 | 2026-10-22 | DROP_VOLUME | 6 | 11 | 36.399 | 0.914 | 0 |
+| MER-9151 | 2026-10-18 | DROP_VOLUME | 4 | 9.500 | 57.947 | 1.456 | 0.674 |
 
 All three misses are DROP_VOLUME days where the deficit is genuinely unremarkable in
 isolation (6 against 11, 5 against 11, 4 against 9.5 — single-day lower-tail
@@ -171,9 +170,10 @@ start alerting.
 | merchant | date | detector | score | count | declined | reference |
 |---|---|---|---|---|---|---|
 | MER-1494 | 2026-10-21 | S3_declined | 96.042 | 16 | 3 | 13 |
-| MER-3964 | 2026-10-17 | S2_surge | 95.106 | 26 | 0 | 14.500 |
 | MER-4211 | 2026-10-24 | S3_declined | 95.704 | 15 | 3 | 9 |
-| MER-5199 | 2026-10-24 | S2_surge | 95.103 | 28 | 0 | 16 |
+| MER-6928 | 2026-10-20 | S2_surge | 95.002 | 22 | 1 | 12.500 |
+| MER-7422 | 2026-10-23 | S1_drop | 96.561 | 10 | 0 | 14.500 |
+| MER-7422 | 2026-10-24 | S1_drop | 95.050 | 11 | 0 | 14 |
 
 These are near-misses rather than nonsense: two are decline clusters (3 declines out
 of 15-16 against historical rates near 2%) and two are volume surges of roughly 1.75×
@@ -190,12 +190,12 @@ the conclusions, and which are fragile. A fragile decision is a warning, not a r
 
 | alpha | region-A rate | TP | FP | precision | recall | F1 | DROP |
 |---|---|---|---|---|---|---|---|
-| 0.020 | 6.58% | 28 | 14 | 0.667 | 0.903 | 0.767 | 8/11 |
-| 0.010 | 3.42% | 28 | 7 | 0.800 | 0.903 | 0.848 | 8/11 |
-| 0.007 | 2.67% | 28 | 5 | 0.848 | 0.903 | 0.875 | 8/11 |
-| 0.005 | 1.74% | 28 | 4 | 0.875 | 0.903 | 0.889 | 8/11 |
-| 0.003 | 1.24% | 28 | 2 | 0.933 | 0.903 | 0.918 | 8/11 |
-| 0.002 | 0.75% | 25 | 1 | 0.962 | 0.806 | 0.877 | 5/11 |
+| 0.020 | 6.65% | 29 | 12 | 0.707 | 0.935 | 0.806 | 9/11 |
+| 0.010 | 3.42% | 29 | 9 | 0.763 | 0.935 | 0.841 | 9/11 |
+| 0.007 | 2.67% | 29 | 5 | 0.853 | 0.935 | 0.892 | 9/11 |
+| 0.005 | 1.74% | 29 | 5 | 0.853 | 0.935 | 0.892 | 9/11 |
+| 0.003 | 1.24% | 28 | 3 | 0.903 | 0.903 | 0.903 | 8/11 |
+| 0.002 | 0.75% | 28 | 2 | 0.933 | 0.903 | 0.918 | 8/11 |
 
 **Stable over most of the range, with a disclosed edge.** From alpha = 0.02 down to
 alpha = 0.003 — a factor of almost seven — recall, per-type recall and the identity of
@@ -213,12 +213,12 @@ operating point has margin (threshold 2.46 against 2.98) but that margin rests o
 
 | window (days) | region-A rate | DROP recall | TP | FP | episodes | mean delay |
 |---|---|---|---|---|---|---|
-| 1 | 1.68% | 4/11 | 24 | 4 | 7/7 | 0.29 |
-| 2 | 1.68% | 7/11 | 27 | 5 | 7/7 | 0.29 |
-| 3 | 1.74% | 8/11 | 28 | 4 | 7/7 | 0.29 |
-| 4 | 1.68% | 8/11 | 28 | 4 | 7/7 | 0.29 |
-| 5 | 1.68% | 7/11 | 27 | 4 | 7/7 | 0.29 |
-| 7 | 1.68% | 6/11 | 26 | 4 | 7/7 | 0.29 |
+| 1 | 1.74% | 5/11 | 25 | 4 | 7/7 | 0.29 |
+| 2 | 1.74% | 10/11 | 30 | 4 | 7/7 | 0.14 |
+| 3 | 1.74% | 9/11 | 29 | 5 | 7/7 | 0.14 |
+| 4 | 1.74% | 9/11 | 29 | 6 | 7/7 | 0.14 |
+| 5 | 1.68% | 8/11 | 28 | 5 | 7/7 | 0.14 |
+| 7 | 1.74% | 6/11 | 26 | 4 | 7/7 | 0.29 |
 
 **Stable in the middle, weaker at both ends.** A single-day test alone recovers 4/11
 drop days; windows 3 and 4 recover 8/11 and 5 and 7 fall back again. Three and four
@@ -238,11 +238,11 @@ than appearing for one day and vanishing.
 
 | phi (variance/mean) | TP | FP | precision | recall | DROP recall |
 |---|---|---|---|---|---|
-| 1.0000 | 28 | 4 | 0.875 | 0.903 | 8/11 |
-| 1.1000 | 28 | 4 | 0.875 | 0.903 | 8/11 |
-| 1.1679 (measured) | 28 | 4 | 0.875 | 0.903 | 8/11 |
-| 1.3000 | 28 | 4 | 0.875 | 0.903 | 8/11 |
-| 1.5000 | 28 | 4 | 0.875 | 0.903 | 8/11 |
+| 1.0000 | 29 | 5 | 0.853 | 0.935 | 9/11 |
+| 1.1000 | 29 | 4 | 0.879 | 0.935 | 9/11 |
+| 1.1679 (measured) | 29 | 5 | 0.853 | 0.935 | 9/11 |
+| 1.3000 | 29 | 5 | 0.853 | 0.935 | 9/11 |
+| 1.5000 | 29 | 5 | 0.853 | 0.935 | 9/11 |
 
 **Insensitive.** The measured pooled dispersion on region A is 1.1679, and
 per-merchant variance-to-mean ratios over normal days run 0.56 to 1.43 with a median
@@ -268,13 +268,13 @@ instead of a mean.
 
 | category | rows | positives | TP | FP | FN | precision | recall |
 |---|---|---|---|---|---|---|---|
-| Digital Services & Telecom | 32 | 3 | 1 | 1 | 2 | 0.500 | 0.333 |
-| Electronics & Tech | 48 | 6 | 6 | 1 | 0 | 0.857 | 1.000 |
+| Digital Services & Telecom | 32 | 3 | 2 | 0 | 1 | 1.000 | 0.667 |
+| Electronics & Tech | 48 | 6 | 6 | 0 | 0 | 1.000 | 1.000 |
 | Food & Dining | 64 | 8 | 7 | 1 | 1 | 0.875 | 0.875 |
 | Groceries & Supermarkets | 40 | 4 | 4 | 0 | 0 | 1.000 | 1.000 |
-| Healthcare & Pharmacy | 24 | 0 | 0 | 0 | 0 | n/a | n/a |
+| Healthcare & Pharmacy | 24 | 0 | 0 | 1 | 0 | 0.000 | n/a |
 | Retail & Apparel | 56 | 10 | 10 | 1 | 0 | 0.909 | 1.000 |
-| Travel & Hospitality | 16 | 0 | 0 | 0 | 0 | n/a | n/a |
+| Travel & Hospitality | 16 | 0 | 0 | 2 | 0 | 0.000 | n/a |
 
 Four of the seven categories contain no labelled positive at all, so no recall can be
 computed for them. Category-level performance is **not** established by this data.
@@ -285,17 +285,17 @@ Merchants in the training period: 35. Unseen in the test period: 1 (MER-6060).
 
 | merchant | date | state | count | reference | score | flagged |
 |---|---|---|---|---|---|---|
-| MER-6060 | 2026-11-03 | low_confidence | 3 | 11 | 71.011 | 0 |
-| MER-6060 | 2026-11-04 | low_confidence | 8 | 11 | 21.023 | 0 |
-| MER-6060 | 2026-11-05 | low_confidence | 5 | 11 | 92.601 | 0 |
-| MER-6060 | 2026-11-06 | low_confidence | 9 | 11 | 47.608 | 0 |
-| MER-6060 | 2026-11-07 | low_confidence | 8 | 11 | 47.992 | 0 |
-| MER-6060 | 2026-11-08 | low_confidence | 13 | 11 | 22.165 | 0 |
-| MER-6060 | 2026-11-09 | low_confidence | 7 | 11 | 27.417 | 0 |
-| MER-6060 | 2026-11-10 | monitored | 6 | 8 | 18.504 | 0 |
-| MER-6060 | 2026-11-11 | monitored | 8 | 7.500 | 15.064 | 0 |
-| MER-6060 | 2026-11-12 | monitored | 8 | 8 | 12.417 | 0 |
-| MER-6060 | 2026-11-13 | monitored | 6 | 8 | 18.504 | 0 |
+| MER-6060 | 2026-11-03 | low_confidence | 3 | 11 | 63.148 | 0 |
+| MER-6060 | 2026-11-04 | low_confidence | 8 | 11 | 18.304 | 0 |
+| MER-6060 | 2026-11-05 | low_confidence | 5 | 11 | 77.375 | 0 |
+| MER-6060 | 2026-11-06 | low_confidence | 9 | 11 | 70.985 | 0 |
+| MER-6060 | 2026-11-07 | low_confidence | 8 | 11 | 68.990 | 0 |
+| MER-6060 | 2026-11-08 | low_confidence | 13 | 11 | 21.213 | 0 |
+| MER-6060 | 2026-11-09 | low_confidence | 7 | 11 | 27.982 | 0 |
+| MER-6060 | 2026-11-10 | monitored | 6 | 8 | 14.856 | 0 |
+| MER-6060 | 2026-11-11 | monitored | 8 | 7.500 | 17.041 | 0 |
+| MER-6060 | 2026-11-12 | monitored | 8 | 8 | 15.070 | 0 |
+| MER-6060 | 2026-11-13 | monitored | 6 | 8 | 26.805 | 0 |
 
 The one unseen merchant has **no labels**, so unseen-merchant performance cannot be
 measured — only its behaviour described. It raises no alert on any of its 11 days.
@@ -333,17 +333,17 @@ are excluded from alerting outright.
 
 ## 9. Does the Isolation Forest add anything? (S5)
 
-Development rows where the statistical detectors already alert: 32. 
-Labelled anomalies they miss: 3.
+Development rows where the statistical detectors already alert: 34. 
+Labelled anomalies they miss: 2.
 
 | group | n | median tail ratio | max tail ratio | above its own tail (ratio > 1) |
 |---|---|---|---|---|
-| labelled anomalies the detectors caught | 28 | 0.840 | 1.051 | 6 |
-| labelled anomalies the detectors missed | 3 | 0.632 | 0.833 | 0 |
-| true negatives | 245 | 0.674 | 1.110 | 3 |
-| false positives | 4 | 0.830 | 0.921 | 0 |
+| labelled anomalies the detectors caught | 29 | 0.838 | 1.051 | 6 |
+| labelled anomalies the detectors missed | 2 | 0.732 | 0.833 | 0 |
+| true negatives | 244 | 0.673 | 1.110 | 3 |
+| false positives | 5 | 0.794 | 0.921 | 0 |
 
-The three labelled days the statistical detectors miss have forest tail ratios of 0.833, 0.621, 0.632. None of them exceeds 1, so the forest would not have recovered any of them even at its own alert-budget threshold.
+The three labelled days the statistical detectors miss have forest tail ratios of 0.833, 0.632. None of them exceeds 1, so the forest would not have recovered any of them even at its own alert-budget threshold.
 
 Put the other way round: if the forest were allowed to alert at its own alert-budget threshold, it would add 0 true positives and 3 false ones. It does rank labelled anomalies above ordinary days on average (median tail ratio 0.832 against 0.671), so it is not worthless as a ranking signal — it simply cannot carry a decision threshold.
 
@@ -357,11 +357,11 @@ they no longer place ~5% of rows above the alert line by construction.
 
 ## 10. Test period (region C) — descriptive only, no labels exist
 
-69 of 711 test merchant-days are flagged (9.7%), against a calibrated region-A rate of 1.74%. That gap needs explaining, so:
+67 of 711 test merchant-days are flagged (9.4%), against a calibrated region-A rate of 1.74%. That gap needs explaining, so:
 
-- **A network-wide decline event on 2026-11-05.** On that single day the network decline rate reaches 0.1610, against a region-A average of 0.0267; 15 merchants are flagged that day, and the median merchant's rejection rate is 14.4% when on every other test day it is 0.0%. This is not a calibration failure — it is one incident affecting many merchants at once, and it accounts for 15 of the 69 test alerts.
+- **A network-wide decline event on 2026-11-05.** On that single day the network decline rate reaches 0.1610, against a region-A average of 0.0267; 14 merchants are flagged that day, and the median merchant's rejection rate is 14.4% when on every other test day it is 0.0%. This is not a calibration failure — it is one incident affecting many merchants at once, and it accounts for 14 of the 67 test alerts.
 - **11 zero-activity merchant-days** in the test period, against **0** in region A. Every one is flagged as an interruption. S4's alert rate could not be calibrated on region A for exactly this reason, so it uses a declared p = 10⁻³ threshold; these are the days that threshold governs.
-- Removing those two groups leaves 43 alerts across 21 merchants over 20 days — about 0.42 per merchant-week, still above the region-A budget.
+- Removing those two groups leaves 42 alerts across 22 merchants over 20 days — about 0.41 per merchant-week, still above the region-A budget.
 
 Whether the residual excess is genuine anomaly content in the test period or drift in
 merchant behaviour **cannot be determined without test labels**. Both are plausible and
@@ -372,11 +372,11 @@ is the type the detector *reports*, not a measured accuracy):
 
 | reported type | flagged days |
 |---|---|
-| SPIKE_DECLINED | 23 |
-| DROP_VOLUME | 16 |
+| SPIKE_DECLINED | 24 |
+| DROP_VOLUME | 15 |
 | INTERRUPTION | 11 |
 | SPIKE_AMOUNT | 10 |
-| ATYPICAL_SURGE | 9 |
+| ATYPICAL_SURGE | 7 |
 
 ## 11. The fitted configuration, in full
 
@@ -388,8 +388,8 @@ min own history        = 7 days before a merchant is `monitored`
 sustained window       = 3 days
 alert score            = 95.0
 
-S1_drop          threshold=  2.457  source=calibration_quantile_0.9950
-S2_surge         threshold=  2.070  source=calibration_quantile_0.9950
+S1_drop          threshold=  2.386  source=calibration_quantile_0.9950
+S2_surge         threshold=  2.186  source=calibration_quantile_0.9950
 S2_amount        threshold=  3.864  source=calibration_quantile_0.9950
 S3_declined      threshold=  1.804  source=calibration_quantile_0.9950
 S4_interruption  threshold=  3.000  source=declared_statistic_degenerate_on_calibration

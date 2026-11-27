@@ -33,6 +33,7 @@ def _load_v2(name):
 B = _load_v2("business_rules")
 C = _load_v2("calibration")
 E = _load_v2("narrative")
+P = _load_v2("predict")
 
 PROCESSED = ROOT / "data" / "processed"
 processed_available = (PROCESSED / "train_merchant_day.csv").exists()
@@ -335,18 +336,38 @@ def test_detection_source_distinguishes_every_flagged_row():
 
 
 @needs_data
-def test_statistical_alert_count_is_unchanged_by_the_rule():
+def test_statistical_detection_is_unchanged_by_the_rule():
     """
-    The rule must only ever add. The 69 statistical test-period alerts that
-    predate it must all still be statistical alerts.
+    The rule must only ever add, never alter statistical detection.
+
+    This asserts the invariant directly -- remove the rule's column and the
+    statistical decision must be identical on every row -- rather than pinning
+    a specific alert count. An earlier version of this test hardcoded 69, which
+    coupled a business-rule guarantee to the detector's tuning state: it broke
+    when the weekday correction legitimately changed the count to 67, even
+    though the rule's behaviour had not changed at all.
     """
-    anomalies = pd.read_csv(ROOT / "outputs" / "v2" / "anomalies.csv",
-                            dtype={"merchant_id": str, "date": str})
-    test_rows = anomalies[anomalies["split"] == "test"]
-    assert int((test_rows["is_anomaly_statistical"] == 1).sum()) == 69
-    # and every one of them is at or above the alert score
-    statistical = test_rows[test_rows["is_anomaly_statistical"] == 1]
-    assert (statistical["anomaly_score"] >= C.ALERT_SCORE).all()
+    train, test, thresholds, _ = P.prepare()
+    for name, frame in (("train", train), ("test", test)):
+        assert "contactless_limit_exceeded" in frame.columns
+        without_rule = C.apply_scores(
+            frame.drop(columns=["contactless_limit_exceeded"]), thresholds)
+        np.testing.assert_array_equal(
+            frame["is_anomaly_statistical"].to_numpy(),
+            without_rule["is_anomaly_statistical"].to_numpy(),
+            err_msg=f"{name}: the business rule altered statistical detection",
+        )
+        np.testing.assert_allclose(
+            frame["anomaly_score"].to_numpy(),
+            without_rule["anomaly_score"].to_numpy(),
+            err_msg=f"{name}: the business rule altered anomaly_score",
+        )
+        # every statistical alert still sits at or above the alert score
+        statistical = frame[frame["is_anomaly_statistical"] == 1]
+        assert (statistical["anomaly_score"] >= C.ALERT_SCORE).all()
+        # and the operational flag is never narrower than the statistical one
+        assert (frame.loc[frame["is_anomaly_statistical"] == 1,
+                          "is_anomaly_pred"] == 1).all()
 
 
 def test_rule_is_not_a_calibrated_detector():

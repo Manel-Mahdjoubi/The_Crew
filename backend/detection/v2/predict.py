@@ -130,6 +130,16 @@ def prepare(train_md=None, test_md=None):
     calibration_mask = pd.to_datetime(train_ref["date"]) <= CALIBRATION_END
     dispersion = R.pooled_dispersion(train_ref[calibration_mask])
 
+    # Weekday factors are a fitted parameter, so they come from the calibration
+    # region only and are then frozen -- exactly as the dispersion estimate and
+    # all five thresholds already are. Region A precedes both the development
+    # and test periods in full, so applying the frozen factors there uses only
+    # information that existed beforehand. They read no labels, and region A
+    # contains no positive label in any case.
+    factors = R.weekday_factors(train_ref[calibration_mask])
+    train_ref = R.apply_weekday_factors(train_ref, factors)
+    test_ref = R.apply_weekday_factors(test_ref, factors)
+
     train_stats = D.compute_detector_statistics(train_ref, dispersion)
     test_stats = D.compute_detector_statistics(test_ref, dispersion)
 

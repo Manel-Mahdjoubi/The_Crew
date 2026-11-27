@@ -40,6 +40,11 @@ MIN_CATEGORY_ROWS = 7   # prior same-category merchant-days required before a
                          # dispersion badly understates the real spread between
                          # merchants -- which made the test anti-conservative
                          # exactly where it needed to be cautious.
+MIN_WEEKDAY_ROWS = 30   # observations of one weekday required before its pooled
+                         # factor is used at all. Below this the factor stays 1.0,
+                         # i.e. the detector keeps its current behaviour rather
+                         # than correcting with a noisy estimate.
+
 MAD_TO_SIGMA = 1.4826       # consistency constant: MAD -> sigma for a normal
 LOG_AMOUNT_SIGMA_FLOOR = 0.10   # a merchant whose daily median amount never moves
                                  # would otherwise divide by ~0
@@ -188,6 +193,80 @@ def build_references(train_md, test_md):
         assert (out["date"].to_numpy() == src["date"].to_numpy()).all(), \
             "reference join reordered date"
     return train_ref, test_ref
+
+
+def weekday_factors(frame):
+    """
+    Multiplicative weekday factors for expected transaction volume, pooled
+    across all merchants. Call this on the calibration region only; it reads no
+    labels.
+
+    WHY THIS EXISTS. The own reference is a trailing median taken across all
+    seven weekdays, so it is a single blended expectation. Measured on region A,
+    a residual weekday structure survives that blending: the ratio of actual
+    count to own reference averages 1.150 on Friday and 1.126 on Saturday
+    against 0.968-1.008 on the other five days. Kruskal-Wallis across the seven
+    weekdays gives p = 5.7e-14, and Friday/Saturday against the rest p =
+    3.3e-17, a +16.0% lift. The pattern holds in both halves of region A. So
+    lambda was systematically about 9% too high on Tuesday-Thursday and 12% too
+    low on Friday/Saturday.
+
+    WHY POOLED, NOT PER MERCHANT. A 28-day window contains at most four
+    observations of any one weekday (5-6 across all of region A), far too few
+    for a per-merchant estimate. Per-merchant factors do vary genuinely --
+    0.938 to 1.514, with only 19 of 35 within +-0.10 of the pooled value -- but
+    a noisy correction is worse than a biased one here. Category-level factors
+    were measured and cluster at 1.096-1.200 around the pooled 1.160, so they
+    refine the pooled figure by only a few percent and were not worth the extra
+    machinery. Pooled has 175-210 observations per weekday.
+
+    The median is used rather than the mean so a single extreme merchant-day
+    cannot move a factor, and the factors are normalised to average exactly 1.0
+    so this re-weights expectation across the week without inflating or
+    deflating it overall.
+
+    Returns {weekday_number: factor} for Monday=0 .. Sunday=6. A weekday with
+    fewer than MIN_WEEKDAY_ROWS observations gets 1.0.
+    """
+    usable = frame[frame["own_ref_count"].notna()].copy()
+    neutral = {day: 1.0 for day in range(7)}
+    if not len(usable):
+        return neutral
+
+    weekday = pd.to_datetime(usable["date"]).dt.dayofweek
+    ratio = (pd.to_numeric(usable["transaction_count"], errors="coerce")
+             / usable["own_ref_count"].clip(lower=0.5))
+    grouped = pd.DataFrame({"weekday": weekday, "ratio": ratio}).dropna()
+
+    raw = {}
+    for day in range(7):
+        values = grouped.loc[grouped["weekday"] == day, "ratio"]
+        raw[day] = float(values.median()) if len(values) >= MIN_WEEKDAY_ROWS else np.nan
+
+    estimated = [v for v in raw.values() if np.isfinite(v) and v > 0]
+    if len(estimated) < 7:
+        # Partial coverage would re-weight only some days and so would shift the
+        # overall expectation. Better to make no correction at all.
+        return neutral
+
+    mean_factor = float(np.mean(estimated))
+    if not np.isfinite(mean_factor) or mean_factor <= 0:
+        return neutral
+    return {day: raw[day] / mean_factor for day in range(7)}
+
+
+def apply_weekday_factors(frame, factors):
+    """
+    Add `weekday_factor` and `ref_count_weekday_adjusted` to a copy of `frame`.
+
+    `ref_count` is left exactly as it was, so the unadjusted reference stays
+    inspectable beside the adjusted one and an explanation can quote either.
+    """
+    out = frame.copy()
+    weekday = pd.to_datetime(out["date"]).dt.dayofweek
+    out["weekday_factor"] = weekday.map(factors).astype("float64").fillna(1.0)
+    out["ref_count_weekday_adjusted"] = out["ref_count"] * out["weekday_factor"]
+    return out
 
 
 def pooled_dispersion(frame):
