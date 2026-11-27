@@ -177,30 +177,40 @@ region B:
 > network-wide alerts per week — a volume a small team can triage.
 
 That target is **≤ 0.15 alerts per merchant-week**, i.e. ≤ 0.15 / 7 ≈ 2.1% of
-merchant-days. The measured region-A alert rate as a function of α:
+merchant-days. The measured region-A alert rate as a function of α (final
+configuration; `low_confidence` rows cannot alert, which is why these are a
+little lower than a per-detector budget alone would predict):
 
 | α | region-A alert rate | alerts per merchant-week |
 |---|---|---|
-| 0.020 | 7.77 % | 0.54 |
-| 0.010 | 3.96 % | 0.28 |
-| 0.0075 | 3.15 % | 0.22 |
-| **0.005** | **2.05 %** | **0.14** |
-| 0.003 | 1.47 % | 0.10 |
+| 0.020 | 6.58 % | 0.46 |
+| 0.010 | 3.35 % | 0.23 |
+| 0.0075 | 2.67 % | 0.19 |
+| **0.005** | **1.74 %** | **0.12** |
+| 0.003 | 1.24 % | 0.09 |
+| 0.002 | 0.75 % | 0.05 |
 
-**α = 0.005** is the largest budget meeting the stated target, and is adopted.
+**α = 0.005** is the largest budget meeting the stated target, and is adopted
+(α = 0.0075 misses it at 0.19). Choosing the largest budget that meets the
+target is deliberate: a tighter budget would raise precision on region B, and
+picking it on that basis would be exactly the tuning this protocol forbids.
+α = 0.003 also meets the target and detects the same anomalies; α = 0.002 does
+not (see below).
 
-Why this is not threshold-tuning on region B: the per-type recall measured on
-region B is **identical at every α in the table** (DROP_VOLUME 8/11,
-SPIKE_AMOUNT 4/4, SPIKE_DECLINED 6/6, INTERRUPTION 6/6, ATYPICAL_SURGE 4/4 —
-recall 0.903 throughout). α moves precision only. The decision therefore cannot
-be reverse-engineered from region B's positives, and the sensitivity table in
-the report shows the full range so a reader can see this for themselves.
+Why this is not threshold-tuning on region B: from α = 0.02 down to α = 0.003 —
+a factor of almost seven — the per-type recall measured on region B is
+**identical** (DROP_VOLUME 8/11, SPIKE_AMOUNT 4/4, SPIKE_DECLINED 6/6,
+INTERRUPTION 6/6, ATYPICAL_SURGE 4/4, recall 0.903 throughout), and so is the
+identity of the true positives. α moves precision only, from 0.667 to 0.933. No
+value of α in that range finds a different set of anomalies, so the operating
+point cannot have been reverse-engineered from region B's positives.
 
-One cliff is disclosed: the 8th DROP_VOLUME day sits at a statistic of 2.98
-against an α = 0.005 threshold of 2.46. A threshold above 2.98 — reachable at
-α ≈ 0.0015 — would cut DROP_VOLUME recall from 8/11 to 6/11. The chosen
-operating point has margin, but the margin is not large, and the shape of that
-cliff is a property of one 8-day episode at one merchant.
+One cliff is disclosed rather than cropped out: the 8th DROP_VOLUME day sits at
+a statistic of 2.98 against the α = 0.005 threshold of 2.46. At α = 0.002 the
+threshold rises past 2.98 and DROP_VOLUME recall falls from 8/11 to 5/11, with
+overall recall dropping to 0.806. The chosen operating point has margin, but
+that margin is a property of one 8-day episode at one merchant and must not be
+read as a safety guarantee.
 
 ---
 
@@ -238,15 +248,31 @@ Every scored merchant-day carries exactly one state, reported in
 | State | Condition | Behaviour |
 |---|---|---|
 | `monitored` | own reference from ≥ 7 prior days of the merchant's own history | full detector suite; may alert |
-| `low_confidence` | no own reference, but a leak-free per-date category reference exists | count-based detectors only (drop, surge, interruption), against a reference carrying cross-merchant dispersion; may alert, but the wider reference makes the test markedly more conservative |
-| `not_monitored` | no own reference and no prior same-category merchant-day | **not assessed.** `anomaly_score = 0.0`, `is_anomaly = 0`, and the state records that this is an absence of evaluation, not a finding of normality |
+| `low_confidence` | no own reference, but a leak-free per-date category reference resting on ≥ 7 prior same-category merchant-days exists | count-based detectors only (drop, surge, interruption), against a category reference. **Scored for context, but never alerts** — see below |
+| `not_monitored` | no own reference, and no usable category reference either | **not assessed.** `anomaly_score = 0.0`, `is_anomaly = 0`, and the state records that this is an absence of evaluation, not a finding of normality |
 
 A merchant is **never** flagged for being new: newness moves it to
-`low_confidence` or `not_monitored`, both of which make alerting harder, not
-easier. Known and unseen merchants are reported separately. In this dataset the
-only unseen merchant is MER-6060 (first seen 2026-11-03, 11 test rows, no
-labels), so unseen-merchant performance **cannot be measured** — only its
-behaviour described.
+`low_confidence` or `not_monitored`, neither of which can alert.
+
+**Why `low_confidence` cannot alert — a correction made in Phase 7.** The first
+implementation did let these rows alert against the category reference, on the
+reasoning that cross-merchant dispersion would make the test conservative. An
+integrity test showed the opposite: 7 of 210 such rows alerted, including a
+merchant recording 24 transactions against a category median of 12 on its
+second day. A cross-merchant reference describes the *category*, not the
+merchant, so with under a week of its own history the test cannot separate
+"unusual for this merchant" from "this merchant is larger or smaller than its
+peers" — and the sample dispersion, estimated from only 4–5 prior rows,
+understated the real spread between merchants, making the test
+*anti*-conservative precisely where caution was required. Two changes followed:
+a category reference now needs ≥ 7 prior same-category merchant-days before it
+counts as usable at all, and `low_confidence` rows are excluded from alerting.
+They still carry a score, so an operator can see roughly where the day sits.
+
+Known and unseen merchants are reported separately. In this dataset the only
+unseen merchant is MER-6060 (first seen 2026-11-03, 11 test rows, no labels),
+so unseen-merchant performance **cannot be measured** — only its behaviour
+described.
 
 ---
 

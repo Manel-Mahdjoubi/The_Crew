@@ -106,7 +106,7 @@ at all, so the sustained window is not what causes it.
 
 | region | rows | flagged | alert rate | alerts per merchant-week | note |
 |---|---|---|---|---|---|
-| A — calibration | 1610 | 35 | 2.17% | 0.152 | all labels negative; the budget target |
+| A — calibration | 1610 | 28 | 1.74% | 0.122 | all labels negative; the budget target |
 | B — development | 280 | 32 | 11.43% | 0.800 | contains 31 real positives, so a high rate is expected |
 | C — test | 711 | 69 | 9.70% | 0.679 | unlabelled; rate only, no precision possible |
 
@@ -161,12 +161,12 @@ the conclusions, and which are fragile. A fragile decision is a warning, not a r
 
 | alpha | region-A rate | TP | FP | precision | recall | F1 | DROP |
 |---|---|---|---|---|---|---|---|
-| 0.020 | 7.45% | 28 | 14 | 0.667 | 0.903 | 0.767 | 8/11 |
-| 0.010 | 3.91% | 28 | 7 | 0.800 | 0.903 | 0.848 | 8/11 |
-| 0.007 | 3.17% | 28 | 5 | 0.848 | 0.903 | 0.875 | 8/11 |
-| 0.005 | 2.17% | 28 | 4 | 0.875 | 0.903 | 0.889 | 8/11 |
-| 0.003 | 1.49% | 28 | 2 | 0.933 | 0.903 | 0.918 | 8/11 |
-| 0.002 | 0.87% | 25 | 1 | 0.962 | 0.806 | 0.877 | 5/11 |
+| 0.020 | 6.58% | 28 | 14 | 0.667 | 0.903 | 0.767 | 8/11 |
+| 0.010 | 3.35% | 28 | 7 | 0.800 | 0.903 | 0.848 | 8/11 |
+| 0.007 | 2.67% | 28 | 5 | 0.848 | 0.903 | 0.875 | 8/11 |
+| 0.005 | 1.74% | 28 | 4 | 0.875 | 0.903 | 0.889 | 8/11 |
+| 0.003 | 1.24% | 28 | 2 | 0.933 | 0.903 | 0.918 | 8/11 |
+| 0.002 | 0.75% | 25 | 1 | 0.962 | 0.806 | 0.877 | 5/11 |
 
 **Stable over most of the range, with a disclosed edge.** From alpha = 0.02 down to
 alpha = 0.003 — a factor of almost seven — recall, per-type recall and the identity of
@@ -184,12 +184,12 @@ operating point has margin (threshold 2.46 against 2.98) but that margin rests o
 
 | window (days) | region-A rate | DROP recall | TP | FP | episodes | mean delay |
 |---|---|---|---|---|---|---|
-| 1 | 2.05% | 4/11 | 24 | 4 | 7/7 | 0.29 |
-| 2 | 2.11% | 7/11 | 27 | 5 | 7/7 | 0.29 |
-| 3 | 2.17% | 8/11 | 28 | 4 | 7/7 | 0.29 |
-| 4 | 2.05% | 8/11 | 28 | 4 | 7/7 | 0.29 |
-| 5 | 2.05% | 7/11 | 27 | 4 | 7/7 | 0.29 |
-| 7 | 2.05% | 6/11 | 26 | 4 | 7/7 | 0.29 |
+| 1 | 1.68% | 4/11 | 24 | 4 | 7/7 | 0.29 |
+| 2 | 1.68% | 7/11 | 27 | 5 | 7/7 | 0.29 |
+| 3 | 1.74% | 8/11 | 28 | 4 | 7/7 | 0.29 |
+| 4 | 1.68% | 8/11 | 28 | 4 | 7/7 | 0.29 |
+| 5 | 1.68% | 7/11 | 27 | 4 | 7/7 | 0.29 |
+| 7 | 1.68% | 6/11 | 26 | 4 | 7/7 | 0.29 |
 
 **Stable in the middle, weaker at both ends.** A single-day test alone recovers 4/11
 drop days; windows 3 and 4 recover 8/11 and 5 and 7 fall back again. Three and four
@@ -278,16 +278,29 @@ flagged for being new, which is the required behaviour.
 
 | region | rows | monitored | low_confidence | not_monitored |
 |---|---|---|---|---|
-| A — calibration | 1610 | 1365 | 210 | 35 |
+| A — calibration | 1610 | 1365 | 183 | 62 |
 | B — development | 280 | 280 | 0 | 0 |
 | C — test | 711 | 704 | 7 | 0 |
 
 The original scored 70 training rows 0.0 with no reference at all and reported them as
-`is_anomaly = 0`, indistinguishable from a quiet ordinary day. Here those rows are
-`not_monitored` and the output says so. A further 175 rows that the original judged
-against an expanding mean built from as few as 2 days are now `low_confidence`, judged
-against a leak-free per-date category reference whose cross-merchant spread makes the
-test conservative.
+`is_anomaly = 0`, indistinguishable from a quiet ordinary day. Here a row with no
+usable reference is `not_monitored` and the output says so, so an absence of
+assessment can no longer be mistaken for a finding of normality.
+
+`low_confidence` rows report a score for context but **never raise an alert**, and that
+rule is a correction made during Phase 7 rather than part of the original design. The
+first version let them alert against the category reference, and an integrity test
+caught it flagging 7 of 210 such rows — for example a merchant recording 24
+transactions against a category median of 12 on its second day. That is a merchant
+that is larger than its peers, not an anomaly: a cross-merchant reference describes
+the *category*, and with under a week of its own history there is no way to separate
+"unusual for this merchant" from "this merchant differs from its peers". It was
+breaking the rule that a merchant must never be flagged for being new. Two changes
+followed — a category reference now requires at least
+7 prior same-category merchant-days before it counts as usable at
+all (its dispersion estimated from 4-5 rows understated the real spread, making the
+test anti-conservative exactly where caution was needed), and `low_confidence` rows
+are excluded from alerting outright.
 
 ## 9. Does the Isolation Forest add anything? (S5)
 
@@ -315,7 +328,7 @@ they no longer place ~5% of rows above the alert line by construction.
 
 ## 10. Test period (region C) — descriptive only, no labels exist
 
-69 of 711 test merchant-days are flagged (9.7%), against a calibrated region-A rate of 2.17%. That gap needs explaining, so:
+69 of 711 test merchant-days are flagged (9.7%), against a calibrated region-A rate of 1.74%. That gap needs explaining, so:
 
 - **A network-wide decline event on 2026-11-05.** On that single day the network decline rate reaches 0.1610, against a region-A average of 0.0267; 15 merchants are flagged that day, and the median merchant's rejection rate is 14.4% when on every other test day it is 0.0%. This is not a calibration failure — it is one incident affecting many merchants at once, and it accounts for 15 of the 69 test alerts.
 - **11 zero-activity merchant-days** in the test period, against **0** in region A. Every one is flagged as an interruption. S4's alert rate could not be calibrated on region A for exactly this reason, so it uses a declared p = 10⁻³ threshold; these are the days that threshold governs.
@@ -369,5 +382,40 @@ declared significance level used because no empirical quantile exists for it.
 - **Baseline contamination is reduced, not solved.** A trailing median resists an episode's own days better than a mean, but a long enough episode will still erode its own reference.
 - **The region-A alert rate bounds the false-alert rate from above only**, because region A appears to contain unlabelled real events.
 - **Movable Islamic holidays are not modelled**, as the original also noted: there is no verified lunar calendar for this dataset's year. Only 2026-11-01 is treated as a fixed public holiday, and the rebuild does not damp scores on it — it has no holiday term at all, which is a deliberate simplification and means a genuine holiday closure would be reported as an interruption.
+- **A genuinely anomalous new merchant will be missed.** `low_confidence` rows are scored but never alerted, because a category reference cannot separate "unusual for this merchant" from "this merchant differs from its peers". That is the safe direction in which to fail, but it is a real gap: a merchant in its first week could have a genuine interruption and raise nothing. In this dataset that covers 183 calibration rows and 7 test rows, none of them labelled, so the cost is unmeasured.
 - **The test period's excess alert rate is unexplained.** It is partly a network-wide decline event and partly zero-activity days, but the residual cannot be attributed to real anomalies rather than drift without labels.
+
+## 13. What is implemented, what is tested, what is independently validated
+
+| | Status |
+|---|---|
+| Implemented | S1-S4 statistical detectors, per-detector calibration, monitoring states, deterministic explanations, submission writer, this evaluation |
+| Tested | integrity tests in `backend/tests/test_detection_v2.py`: no future leakage into references or scores, no label read in any scoring module, no merchant- or date-specific rule, byte-identical reproducibility across runs, all 711 template rows in their original order, monitoring-state handling, and that each statistic moves as its documentation claims |
+| Measured on development data | precision, recall, F1, AP, per-type and episode-level recall, detection delay, alert rates, category and monitoring-state breakdowns — all on region B, which influenced the design |
+| **Independently validated** | **nothing.** No labelled period exists that did not influence development |
+
+Passing the integrity tests shows the code computes what it claims and respects the
+data boundaries. It is **not** evidence of predictive performance, and the synthetic
+merchant-days some of those tests construct are not evidence about real behaviour.
+
+Files added by the rebuild. Nothing was modified or overwritten:
+
+```
+backend/detection/v2/references.py     leak-free references + monitoring state
+backend/detection/v2/detectors.py      S1-S4 statistics
+backend/detection/v2/calibration.py    thresholds from the alert budget, score map
+backend/detection/v2/supplementary.py  Isolation Forest, ranking only
+backend/detection/v2/narrative.py      deterministic explanations
+backend/detection/v2/predict.py        entry point -> outputs/v2/
+backend/detection/v2/evaluate.py       generates this report
+backend/tests/test_detection_v2.py     integrity tests
+outputs/v2/anomalies.csv               2,601 scored merchant-days
+outputs/v2/y_pred_anomalies.csv        711 rows, template order preserved
+docs/rebuild_analysis.md               Phase 1 inspection
+docs/evaluation_protocol.md            Phase 2 protocol
+docs/rebuild_evaluation_report.md      this file
+
+unchanged: backend/detection/*.py (the original), outputs/anomalies.csv,
+           outputs/y_pred_anomalies.csv, everything under data/processed/
+```
 

@@ -1,6 +1,12 @@
 """
 Deterministic, evidence-grounded explanations for the rebuilt detector.
 
+Named `narrative` rather than `explanations` on purpose: the original package
+already has a top-level `explanations` module, and both directories end up on
+`sys.path` whenever anything imports from each. Sharing the name meant whichever
+was imported first won, so this module silently lost to the original's version
+when both test files ran in one session. Unique module names remove the hazard.
+
 No language model: every sentence is assembled from the row's own computed
 values. Wording rules carried over unchanged from the original
 `backend/detection/explanations.py` (project brief, "Non-negotiable terminology

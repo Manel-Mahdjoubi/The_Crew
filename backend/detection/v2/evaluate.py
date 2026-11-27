@@ -39,7 +39,7 @@ sys.path.insert(0, str(HERE))
 
 import calibration as C          # noqa: E402  (v2)
 import detectors as D            # noqa: E402  (v2)
-import explanations as E         # noqa: E402  (v2)
+import narrative as E         # noqa: E402  (v2)
 import predict as V2             # noqa: E402  (v2)
 import references as R           # noqa: E402  (v2)
 import supplementary as S        # noqa: E402  (v2)
@@ -618,11 +618,24 @@ def main():
     add(md_table(pd.DataFrame(state_rows)))
     add("")
     add("The original scored 70 training rows 0.0 with no reference at all and reported them as")
-    add("`is_anomaly = 0`, indistinguishable from a quiet ordinary day. Here those rows are")
-    add("`not_monitored` and the output says so. A further 175 rows that the original judged")
-    add("against an expanding mean built from as few as 2 days are now `low_confidence`, judged")
-    add("against a leak-free per-date category reference whose cross-merchant spread makes the")
-    add("test conservative.")
+    add("`is_anomaly = 0`, indistinguishable from a quiet ordinary day. Here a row with no")
+    add("usable reference is `not_monitored` and the output says so, so an absence of")
+    add("assessment can no longer be mistaken for a finding of normality.")
+    add("")
+    add("`low_confidence` rows report a score for context but **never raise an alert**, and that")
+    add("rule is a correction made during Phase 7 rather than part of the original design. The")
+    add("first version let them alert against the category reference, and an integrity test")
+    add("caught it flagging 7 of 210 such rows — for example a merchant recording 24")
+    add("transactions against a category median of 12 on its second day. That is a merchant")
+    add("that is larger than its peers, not an anomaly: a cross-merchant reference describes")
+    add("the *category*, and with under a week of its own history there is no way to separate")
+    add("\"unusual for this merchant\" from \"this merchant differs from its peers\". It was")
+    add("breaking the rule that a merchant must never be flagged for being new. Two changes")
+    add("followed — a category reference now requires at least")
+    add(f"{R.MIN_CATEGORY_ROWS} prior same-category merchant-days before it counts as usable at")
+    add("all (its dispersion estimated from 4-5 rows understated the real spread, making the")
+    add("test anti-conservative exactly where caution was needed), and `low_confidence` rows")
+    add("are excluded from alerting outright.")
     add("")
 
     # ---- 9. does the Isolation Forest add anything? ---------------------
@@ -780,11 +793,61 @@ def main():
         "public holiday, and the rebuild does not damp scores on it — it has no holiday term at "
         "all, which is a deliberate simplification and means a genuine holiday closure would be "
         "reported as an interruption.",
+        "**A genuinely anomalous new merchant will be missed.** `low_confidence` rows are "
+        "scored but never alerted, because a category reference cannot separate \"unusual for "
+        "this merchant\" from \"this merchant differs from its peers\". That is the safe "
+        "direction in which to fail, but it is a real gap: a merchant in its first week could "
+        "have a genuine interruption and raise nothing. In this dataset that covers 183 "
+        "calibration rows and 7 test rows, none of them labelled, so the cost is unmeasured.",
         "**The test period's excess alert rate is unexplained.** It is partly a network-wide "
         "decline event and partly zero-activity days, but the residual cannot be attributed to "
         "real anomalies rather than drift without labels.",
     ]:
         add(f"- {line}")
+    add("")
+
+    # ---- 13. scope of validation ---------------------------------------
+    add("## 13. What is implemented, what is tested, what is independently validated")
+    add("")
+    add("| | Status |")
+    add("|---|---|")
+    add("| Implemented | S1-S4 statistical detectors, per-detector calibration, monitoring "
+        "states, deterministic explanations, submission writer, this evaluation |")
+    add("| Tested | integrity tests in `backend/tests/test_detection_v2.py`: no future "
+        "leakage into references or scores, no label read in any scoring module, no merchant- "
+        "or date-specific rule, byte-identical reproducibility across runs, all 711 template "
+        "rows in their original order, monitoring-state handling, and that each statistic "
+        "moves as its documentation claims |")
+    add("| Measured on development data | precision, recall, F1, AP, per-type and "
+        "episode-level recall, detection delay, alert rates, category and monitoring-state "
+        "breakdowns — all on region B, which influenced the design |")
+    add("| **Independently validated** | **nothing.** No labelled period exists that did not "
+        "influence development |")
+    add("")
+    add("Passing the integrity tests shows the code computes what it claims and respects the")
+    add("data boundaries. It is **not** evidence of predictive performance, and the synthetic")
+    add("merchant-days some of those tests construct are not evidence about real behaviour.")
+    add("")
+    add("Files added by the rebuild. Nothing was modified or overwritten:")
+    add("")
+    add("```")
+    add("backend/detection/v2/references.py     leak-free references + monitoring state")
+    add("backend/detection/v2/detectors.py      S1-S4 statistics")
+    add("backend/detection/v2/calibration.py    thresholds from the alert budget, score map")
+    add("backend/detection/v2/supplementary.py  Isolation Forest, ranking only")
+    add("backend/detection/v2/narrative.py      deterministic explanations")
+    add("backend/detection/v2/predict.py        entry point -> outputs/v2/")
+    add("backend/detection/v2/evaluate.py       generates this report")
+    add("backend/tests/test_detection_v2.py     integrity tests")
+    add("outputs/v2/anomalies.csv               2,601 scored merchant-days")
+    add("outputs/v2/y_pred_anomalies.csv        711 rows, template order preserved")
+    add("docs/rebuild_analysis.md               Phase 1 inspection")
+    add("docs/evaluation_protocol.md            Phase 2 protocol")
+    add("docs/rebuild_evaluation_report.md      this file")
+    add("")
+    add("unchanged: backend/detection/*.py (the original), outputs/anomalies.csv,")
+    add("           outputs/y_pred_anomalies.csv, everything under data/processed/")
+    add("```")
     add("")
 
     text = "\n".join(report)

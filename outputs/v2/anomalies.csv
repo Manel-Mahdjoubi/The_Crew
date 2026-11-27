@@ -1,6 +1,6 @@
 merchant_id,date,split,anomaly_score,is_anomaly,criticality,monitoring_state,signal,anomaly_type,indicator,observed_value,reference_value,reference_method,deviation_pct,contributing_factors,explanation,if_raw_score,if_tail_ratio
 MER-1000,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.354179,0.5743
-MER-1000,2026-09-02,train,22.0329,0,none,low_confidence,,NORMAL,,,,,,,,0.423688,0.687
+MER-1000,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.415115,0.6731
 MER-1000,2026-09-03,train,29.4775,0,none,low_confidence,,NORMAL,,,,,,,,0.41881,0.6791
 MER-1000,2026-09-04,train,14.817,0,none,low_confidence,,NORMAL,,,,,,,,0.484526,0.7856
 MER-1000,2026-09-05,train,29.2735,0,none,low_confidence,,NORMAL,,,,,,,,0.3571,0.579
@@ -54,7 +54,7 @@ MER-1000,2026-10-22,train,29.0772,0,none,monitored,,NORMAL,,,,,,,,0.364645,0.591
 MER-1000,2026-10-23,train,67.3195,0,low,monitored,,NORMAL,,,,,,,,0.460907,0.7473
 MER-1000,2026-10-24,train,14.8129,0,none,monitored,,NORMAL,,,,,,,,0.403252,0.6538
 MER-1247,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.344369,0.5584
-MER-1247,2026-09-02,train,17.3668,0,none,low_confidence,,NORMAL,,,,,,,,0.538892,0.8738
+MER-1247,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.517994,0.8399
 MER-1247,2026-09-03,train,50.4546,0,none,low_confidence,,NORMAL,,,,,,,,0.38385,0.6224
 MER-1247,2026-09-04,train,26.9882,0,none,low_confidence,,NORMAL,,,,,,,,0.408741,0.6627
 MER-1247,2026-09-05,train,19.9263,0,none,low_confidence,,NORMAL,,,,,,,,0.40575,0.6579
@@ -162,7 +162,7 @@ MER-1494,2026-10-22,train,30.4157,0,none,monitored,,NORMAL,,,,,,,,0.37609,0.6098
 MER-1494,2026-10-23,train,21.6544,0,none,monitored,,NORMAL,,,,,,,,0.462632,0.7501
 MER-1494,2026-10-24,train,29.6911,0,none,monitored,,NORMAL,,,,,,,,0.483439,0.7839
 MER-1741,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.345968,0.561
-MER-1741,2026-09-02,train,22.33,0,none,low_confidence,,NORMAL,,,,,,,,0.451678,0.7324
+MER-1741,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.446494,0.724
 MER-1741,2026-09-03,train,24.0127,0,none,low_confidence,,NORMAL,,,,,,,,0.540941,0.8771
 MER-1741,2026-09-04,train,69.5613,0,low,low_confidence,,NORMAL,,,,,,,,0.498677,0.8086
 MER-1741,2026-09-05,train,71.2277,0,low,low_confidence,,NORMAL,,,,,,,,0.515085,0.8352
@@ -216,7 +216,7 @@ MER-1741,2026-10-22,train,97.9276,1,high,monitored,S2,SPIKE_AMOUNT,median_amount
 MER-1741,2026-10-23,train,27.6128,0,none,monitored,,NORMAL,,,,,,,,0.435071,0.7054
 MER-1741,2026-10-24,train,59.7373,0,low,monitored,,NORMAL,,,,,,,,0.396182,0.6424
 MER-1988,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.345478,0.5602
-MER-1988,2026-09-02,train,12.664,0,none,low_confidence,,NORMAL,,,,,,,,0.449558,0.7289
+MER-1988,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.446762,0.7244
 MER-1988,2026-09-03,train,44.9007,0,none,low_confidence,,NORMAL,,,,,,,,0.38319,0.6213
 MER-1988,2026-09-04,train,14.0285,0,none,low_confidence,,NORMAL,,,,,,,,0.436943,0.7085
 MER-1988,2026-09-05,train,14.1238,0,none,low_confidence,,NORMAL,,,,,,,,0.393072,0.6373
@@ -270,7 +270,7 @@ MER-1988,2026-10-22,train,35.8493,0,none,monitored,,NORMAL,,,,,,,,0.388727,0.630
 MER-1988,2026-10-23,train,39.485,0,none,monitored,,NORMAL,,,,,,,,0.516412,0.8373
 MER-1988,2026-10-24,train,32.1841,0,none,monitored,,NORMAL,,,,,,,,0.437292,0.709
 MER-2235,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.363352,0.5892
-MER-2235,2026-09-02,train,30.2895,0,none,low_confidence,,NORMAL,,,,,,,,0.409972,0.6647
+MER-2235,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.389331,0.6313
 MER-2235,2026-09-03,train,25.8766,0,none,low_confidence,,NORMAL,,,,,,,,0.59314,0.9617
 MER-2235,2026-09-04,train,43.0268,0,none,low_confidence,,NORMAL,,,,,,,,0.56768,0.9205
 MER-2235,2026-09-05,train,45.8666,0,none,low_confidence,,NORMAL,,,,,,,,0.452913,0.7344
@@ -378,10 +378,10 @@ MER-2482,2026-10-22,train,42.371,0,none,monitored,,NORMAL,,,,,,,,0.472617,0.7663
 MER-2482,2026-10-23,train,30.1437,0,none,monitored,,NORMAL,,,,,,,,0.351108,0.5693
 MER-2482,2026-10-24,train,37.6265,0,none,monitored,,NORMAL,,,,,,,,0.40332,0.654
 MER-2729,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.377414,0.612
-MER-2729,2026-09-02,train,95.8942,1,high,low_confidence,S2,ATYPICAL_SURGE,transaction_count,24,12.0,category_expanding_median,100.0,upper-tail statistic 2.48 (-log10 p),"Merchant MER-2729 recorded 24 transactions on 2026-09-02, above its reference level of 12.00 transactions a day (category_expanding_median). This is consistent with an unusual surge in transaction volume (S2). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 301 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Confirm whether the higher volume corresponds to a known promotion, seasonal event or a change in how the merchant processes payments.",0.473106,0.7671
+MER-2729,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.381005,0.6178
 MER-2729,2026-09-03,train,46.8617,0,none,low_confidence,,NORMAL,,,,,,,,0.548863,0.8899
 MER-2729,2026-09-04,train,76.054,0,low,low_confidence,,NORMAL,,,,,,,,0.479985,0.7783
-MER-2729,2026-09-05,train,95.4184,1,high,low_confidence,S2,ATYPICAL_SURGE,transaction_count,29,12.0,category_expanding_median,141.67,upper-tail statistic 2.25 (-log10 p),"Merchant MER-2729 recorded 29 transactions on 2026-09-05, above its reference level of 12.00 transactions a day (category_expanding_median). This is consistent with an unusual surge in transaction volume (S2). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 178 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Confirm whether the higher volume corresponds to a known promotion, seasonal event or a change in how the merchant processes payments.",0.494072,0.8011
+MER-2729,2026-09-05,train,95.4184,0,high,low_confidence,,NORMAL,,,,,,,,0.494072,0.8011
 MER-2729,2026-09-06,train,24.377,0,none,low_confidence,,NORMAL,,,,,,,,0.390732,0.6335
 MER-2729,2026-09-07,train,17.6585,0,none,low_confidence,,NORMAL,,,,,,,,0.455501,0.7386
 MER-2729,2026-09-08,train,81.6071,0,medium,monitored,,NORMAL,,,,,,,,0.44321,0.7186
@@ -432,8 +432,8 @@ MER-2729,2026-10-22,train,40.4227,0,none,monitored,,NORMAL,,,,,,,,0.401026,0.650
 MER-2729,2026-10-23,train,49.059,0,none,monitored,,NORMAL,,,,,,,,0.455221,0.7381
 MER-2729,2026-10-24,train,48.0197,0,none,monitored,,NORMAL,,,,,,,,0.449184,0.7283
 MER-2976,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.558526,0.9056
-MER-2976,2026-09-02,train,20.4992,0,none,low_confidence,,NORMAL,,,,,,,,0.357932,0.5804
-MER-2976,2026-09-03,train,27.5823,0,none,low_confidence,,NORMAL,,,,,,,,0.437282,0.709
+MER-2976,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.344369,0.5584
+MER-2976,2026-09-03,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.422844,0.6856
 MER-2976,2026-09-04,train,13.9711,0,none,low_confidence,,NORMAL,,,,,,,,0.389979,0.6323
 MER-2976,2026-09-05,train,14.8278,0,none,low_confidence,,NORMAL,,,,,,,,0.404463,0.6558
 MER-2976,2026-09-06,train,17.2438,0,none,low_confidence,,NORMAL,,,,,,,,0.353169,0.5726
@@ -486,8 +486,8 @@ MER-2976,2026-10-22,train,29.9524,0,none,monitored,,NORMAL,,,,,,,,0.377585,0.612
 MER-2976,2026-10-23,train,12.6673,0,none,monitored,,NORMAL,,,,,,,,0.396944,0.6436
 MER-2976,2026-10-24,train,42.5756,0,none,monitored,,NORMAL,,,,,,,,0.405358,0.6573
 MER-3223,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.5091,0.8255
-MER-3223,2026-09-02,train,24.1733,0,none,low_confidence,,NORMAL,,,,,,,,0.366859,0.5948
-MER-3223,2026-09-03,train,12.0987,0,none,low_confidence,,NORMAL,,,,,,,,0.348567,0.5652
+MER-3223,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.34426,0.5582
+MER-3223,2026-09-03,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.34426,0.5582
 MER-3223,2026-09-04,train,21.8882,0,none,low_confidence,,NORMAL,,,,,,,,0.34963,0.5669
 MER-3223,2026-09-05,train,15.6919,0,none,low_confidence,,NORMAL,,,,,,,,0.34839,0.5649
 MER-3223,2026-09-06,train,17.2438,0,none,low_confidence,,NORMAL,,,,,,,,0.409948,0.6647
@@ -594,7 +594,7 @@ MER-3470,2026-10-22,train,29.9471,0,none,monitored,,NORMAL,,,,,,,,0.352311,0.571
 MER-3470,2026-10-23,train,17.4457,0,none,monitored,,NORMAL,,,,,,,,0.39498,0.6404
 MER-3470,2026-10-24,train,99.7628,1,critical,monitored,S3,SPIKE_DECLINED,rejection_rate,0.6667,0.0456,merchant_own_28d_declined_share,1361.61,beta-binomial upper-tail statistic 7.30 (-log10 p); 8 declined of 12 transactions,"Merchant MER-3470 had 8 declined transactions out of 12 on 2026-10-24, a rate of 66.7% against a historical 4.6% (merchant_own_28d_declined_share). This may indicate an abnormal rise in rejected transactions (S3). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 20,091,724 days. Check the channel breakdown for this merchant-day for a concentration of declines in one payment channel, which may point to a terminal or gateway issue.",0.526126,0.8531
 MER-3717,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.469313,0.761
-MER-3717,2026-09-02,train,12.664,0,none,low_confidence,,NORMAL,,,,,,,,0.344795,0.5591
+MER-3717,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.344126,0.558
 MER-3717,2026-09-03,train,56.1792,0,low,low_confidence,,NORMAL,,,,,,,,0.459394,0.7449
 MER-3717,2026-09-04,train,25.6731,0,none,low_confidence,,NORMAL,,,,,,,,0.397681,0.6448
 MER-3717,2026-09-05,train,23.4716,0,none,low_confidence,,NORMAL,,,,,,,,0.39882,0.6467
@@ -648,7 +648,7 @@ MER-3717,2026-10-22,train,14.9178,0,none,monitored,,NORMAL,,,,,,,,0.424673,0.688
 MER-3717,2026-10-23,train,20.4152,0,none,monitored,,NORMAL,,,,,,,,0.428968,0.6955
 MER-3717,2026-10-24,train,31.8197,0,none,monitored,,NORMAL,,,,,,,,0.498815,0.8088
 MER-3964,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.344784,0.559
-MER-3964,2026-09-02,train,64.9136,0,low,low_confidence,,NORMAL,,,,,,,,0.487281,0.7901
+MER-3964,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.36945,0.599
 MER-3964,2026-09-03,train,19.3296,0,none,low_confidence,,NORMAL,,,,,,,,0.394325,0.6394
 MER-3964,2026-09-04,train,17.9947,0,none,low_confidence,,NORMAL,,,,,,,,0.408409,0.6622
 MER-3964,2026-09-05,train,64.9814,0,low,low_confidence,,NORMAL,,,,,,,,0.50054,0.8116
@@ -756,7 +756,7 @@ MER-4211,2026-10-22,train,12.4949,0,none,monitored,,NORMAL,,,,,,,,0.344276,0.558
 MER-4211,2026-10-23,train,30.9672,0,none,monitored,,NORMAL,,,,,,,,0.356129,0.5774
 MER-4211,2026-10-24,train,95.704,1,high,monitored,S3,SPIKE_DECLINED,rejection_rate,0.2,0.0245,merchant_own_28d_declined_share,717.14,beta-binomial upper-tail statistic 2.08 (-log10 p); 3 declined of 15 transactions,"Merchant MER-4211 had 3 declined transactions out of 15 on 2026-10-24, a rate of 20.0% against a historical 2.4% (merchant_own_28d_declined_share). This may indicate an abnormal rise in rejected transactions (S3). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 120 days. Check the channel breakdown for this merchant-day for a concentration of declines in one payment channel, which may point to a terminal or gateway issue.",0.560678,0.9091
 MER-4458,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.432492,0.7013
-MER-4458,2026-09-02,train,22.4448,0,none,low_confidence,,NORMAL,,,,,,,,0.355872,0.577
+MER-4458,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.347424,0.5633
 MER-4458,2026-09-03,train,17.5398,0,none,low_confidence,,NORMAL,,,,,,,,0.417526,0.677
 MER-4458,2026-09-04,train,17.5518,0,none,low_confidence,,NORMAL,,,,,,,,0.345572,0.5603
 MER-4458,2026-09-05,train,14.1238,0,none,low_confidence,,NORMAL,,,,,,,,0.345468,0.5602
@@ -864,7 +864,7 @@ MER-4705,2026-10-22,train,99.3751,1,critical,monitored,S2,ATYPICAL_SURGE,transac
 MER-4705,2026-10-23,train,99.8088,1,critical,monitored,S2,ATYPICAL_SURGE,transaction_count,42,12.0,merchant_own_28d_median,250.0,upper-tail statistic 8.83 (-log10 p),"Merchant MER-4705 recorded 42 transactions on 2026-10-23, above its reference level of 12.00 transactions a day (merchant_own_28d_median). This is consistent with an unusual surge in transaction volume (S2). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 670,939,657 days. Confirm whether the higher volume corresponds to a known promotion, seasonal event or a change in how the merchant processes payments.",0.64466,1.0453
 MER-4705,2026-10-24,train,46.7335,0,none,monitored,,NORMAL,,,,,,,,0.420267,0.6814
 MER-4952,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.415224,0.6733
-MER-4952,2026-09-02,train,39.3789,0,none,low_confidence,,NORMAL,,,,,,,,0.452341,0.7334
+MER-4952,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.407191,0.6602
 MER-4952,2026-09-03,train,40.1288,0,none,low_confidence,,NORMAL,,,,,,,,0.442634,0.7177
 MER-4952,2026-09-04,train,74.9585,0,low,low_confidence,,NORMAL,,,,,,,,0.497903,0.8073
 MER-4952,2026-09-05,train,64.9814,0,low,low_confidence,,NORMAL,,,,,,,,0.441746,0.7163
@@ -918,7 +918,7 @@ MER-4952,2026-10-22,train,14.4011,0,none,monitored,,NORMAL,,,,,,,,0.371258,0.602
 MER-4952,2026-10-23,train,65.2997,0,low,monitored,,NORMAL,,,,,,,,0.451652,0.7323
 MER-4952,2026-10-24,train,69.9646,0,low,monitored,,NORMAL,,,,,,,,0.44731,0.7253
 MER-5199,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.344369,0.5584
-MER-5199,2026-09-02,train,95.1643,1,high,low_confidence,S2,ATYPICAL_SURGE,transaction_count,22,11.5,category_expanding_median,91.3,upper-tail statistic 2.14 (-log10 p),"Merchant MER-5199 recorded 22 transactions on 2026-09-02, above its reference level of 11.50 transactions a day (category_expanding_median). This is consistent with an unusual surge in transaction volume (S2). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 138 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Confirm whether the higher volume corresponds to a known promotion, seasonal event or a change in how the merchant processes payments.",0.518339,0.8405
+MER-5199,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.442012,0.7167
 MER-5199,2026-09-03,train,13.2621,0,none,low_confidence,,NORMAL,,,,,,,,0.427402,0.693
 MER-5199,2026-09-04,train,41.9595,0,none,low_confidence,,NORMAL,,,,,,,,0.449625,0.729
 MER-5199,2026-09-05,train,42.9935,0,none,low_confidence,,NORMAL,,,,,,,,0.392353,0.6362
@@ -1136,7 +1136,7 @@ MER-5940,2026-10-24,train,54.1213,0,none,monitored,,NORMAL,,,,,,,,0.431297,0.699
 MER-6187,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.436014,0.707
 MER-6187,2026-09-02,train,33.9732,0,none,low_confidence,,NORMAL,,,,,,,,0.46487,0.7538
 MER-6187,2026-09-03,train,64.5922,0,low,low_confidence,,NORMAL,,,,,,,,0.39334,0.6378
-MER-6187,2026-09-04,train,95.0015,1,high,low_confidence,S1,DROP_VOLUME,transaction_count,6,13.0,category_expanding_median,-53.85,lower-tail statistic 2.46 (-log10 p); driven by a run of consecutive quiet days; 3-day volume 20 against an expected 39.0,"Merchant MER-6187 recorded 6 transactions on 2026-09-04, below its reference level of 13.00 transactions a day (category_expanding_median). This is consistent with a drop in transaction activity (S1), driven by a run of consecutive quiet days. Under the merchant's own historical pattern a day at least this extreme would be expected about once in 287 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Check whether the merchant's terminals, gateway connectivity or acquiring link were affected around this date.",0.390252,0.6328
+MER-6187,2026-09-04,train,95.0015,0,high,low_confidence,,NORMAL,,,,,,,,0.390252,0.6328
 MER-6187,2026-09-05,train,26.4899,0,none,low_confidence,,NORMAL,,,,,,,,0.38611,0.6261
 MER-6187,2026-09-06,train,17.0661,0,none,low_confidence,,NORMAL,,,,,,,,0.380481,0.6169
 MER-6187,2026-09-07,train,38.9203,0,none,low_confidence,,NORMAL,,,,,,,,0.3727,0.6043
@@ -1242,7 +1242,7 @@ MER-6434,2026-10-22,train,20.2569,0,none,monitored,,NORMAL,,,,,,,,0.349363,0.566
 MER-6434,2026-10-23,train,12.8468,0,none,monitored,,NORMAL,,,,,,,,0.350195,0.5678
 MER-6434,2026-10-24,train,91.131,0,medium,monitored,,NORMAL,,,,,,,,0.492742,0.7989
 MER-6681,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.412378,0.6686
-MER-6681,2026-09-02,train,26.0471,0,none,low_confidence,,NORMAL,,,,,,,,0.376723,0.6108
+MER-6681,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.364609,0.5912
 MER-6681,2026-09-03,train,32.2563,0,none,low_confidence,,NORMAL,,,,,,,,0.38385,0.6224
 MER-6681,2026-09-04,train,14.817,0,none,low_confidence,,NORMAL,,,,,,,,0.368996,0.5983
 MER-6681,2026-09-05,train,24.4105,0,none,low_confidence,,NORMAL,,,,,,,,0.352719,0.5719
@@ -1296,9 +1296,9 @@ MER-6681,2026-10-22,train,23.7017,0,none,monitored,,NORMAL,,,,,,,,0.351032,0.569
 MER-6681,2026-10-23,train,44.8731,0,none,monitored,,NORMAL,,,,,,,,0.395364,0.6411
 MER-6681,2026-10-24,train,30.9672,0,none,monitored,,NORMAL,,,,,,,,0.528293,0.8566
 MER-6928,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.377704,0.6124
-MER-6928,2026-09-02,train,17.3922,0,none,low_confidence,,NORMAL,,,,,,,,0.397223,0.6441
-MER-6928,2026-09-03,train,31.7129,0,none,low_confidence,,NORMAL,,,,,,,,0.408032,0.6616
-MER-6928,2026-09-04,train,96.3959,1,high,low_confidence,S2,ATYPICAL_SURGE,transaction_count,28,10.0,category_expanding_median,180.0,upper-tail statistic 2.75 (-log10 p),"Merchant MER-6928 recorded 28 transactions on 2026-09-04, above its reference level of 10.00 transactions a day (category_expanding_median). This is consistent with an unusual surge in transaction volume (S2). Under the merchant's own historical pattern a day at least this extreme would be expected about once in 560 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Confirm whether the higher volume corresponds to a known promotion, seasonal event or a change in how the merchant processes payments.",0.46541,0.7546
+MER-6928,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.388033,0.6292
+MER-6928,2026-09-03,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.388769,0.6304
+MER-6928,2026-09-04,train,96.3959,0,high,low_confidence,,NORMAL,,,,,,,,0.46541,0.7546
 MER-6928,2026-09-05,train,28.2973,0,none,low_confidence,,NORMAL,,,,,,,,0.356317,0.5777
 MER-6928,2026-09-06,train,14.4335,0,none,low_confidence,,NORMAL,,,,,,,,0.358241,0.5809
 MER-6928,2026-09-07,train,23.4829,0,none,low_confidence,,NORMAL,,,,,,,,0.400455,0.6493
@@ -1404,9 +1404,9 @@ MER-7175,2026-10-22,train,34.8817,0,none,monitored,,NORMAL,,,,,,,,0.495578,0.803
 MER-7175,2026-10-23,train,17.0988,0,none,monitored,,NORMAL,,,,,,,,0.405907,0.6582
 MER-7175,2026-10-24,train,34.8817,0,none,monitored,,NORMAL,,,,,,,,0.363043,0.5886
 MER-7422,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.390213,0.6327
-MER-7422,2026-09-02,train,36.2243,0,none,low_confidence,,NORMAL,,,,,,,,0.497068,0.806
-MER-7422,2026-09-03,train,24.8586,0,none,low_confidence,,NORMAL,,,,,,,,0.369408,0.599
-MER-7422,2026-09-04,train,13.9258,0,none,low_confidence,,NORMAL,,,,,,,,0.391853,0.6354
+MER-7422,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.486932,0.7895
+MER-7422,2026-09-03,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.36945,0.599
+MER-7422,2026-09-04,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.391487,0.6348
 MER-7422,2026-09-05,train,19.4241,0,none,low_confidence,,NORMAL,,,,,,,,0.465129,0.7542
 MER-7422,2026-09-06,train,35.1123,0,none,low_confidence,,NORMAL,,,,,,,,0.424732,0.6887
 MER-7422,2026-09-07,train,27.1947,0,none,low_confidence,,NORMAL,,,,,,,,0.400436,0.6493
@@ -1566,7 +1566,7 @@ MER-7916,2026-10-22,train,16.5362,0,none,monitored,,NORMAL,,,,,,,,0.412639,0.669
 MER-7916,2026-10-23,train,20.4975,0,none,monitored,,NORMAL,,,,,,,,0.434419,0.7044
 MER-7916,2026-10-24,train,39.9959,0,none,monitored,,NORMAL,,,,,,,,0.375908,0.6095
 MER-8163,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.345478,0.5602
-MER-8163,2026-09-02,train,25.5121,0,none,low_confidence,,NORMAL,,,,,,,,0.396829,0.6434
+MER-8163,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.389736,0.6319
 MER-8163,2026-09-03,train,25.5288,0,none,low_confidence,,NORMAL,,,,,,,,0.392388,0.6362
 MER-8163,2026-09-04,train,23.4042,0,none,low_confidence,,NORMAL,,,,,,,,0.386006,0.6259
 MER-8163,2026-09-05,train,14.6996,0,none,low_confidence,,NORMAL,,,,,,,,0.347236,0.563
@@ -1620,12 +1620,12 @@ MER-8163,2026-10-22,train,32.4539,0,none,monitored,,NORMAL,,,,,,,,0.444563,0.720
 MER-8163,2026-10-23,train,31.1854,0,none,monitored,,NORMAL,,,,,,,,0.441598,0.716
 MER-8163,2026-10-24,train,59.7622,0,low,monitored,,NORMAL,,,,,,,,0.39093,0.6339
 MER-8410,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.353353,0.5729
-MER-8410,2026-09-02,train,56.2635,0,low,low_confidence,,NORMAL,,,,,,,,0.434367,0.7043
+MER-8410,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.404164,0.6553
 MER-8410,2026-09-03,train,28.6084,0,none,low_confidence,,NORMAL,,,,,,,,0.351473,0.5699
 MER-8410,2026-09-04,train,29.2857,0,none,low_confidence,,NORMAL,,,,,,,,0.462755,0.7503
 MER-8410,2026-09-05,train,37.7832,0,none,low_confidence,,NORMAL,,,,,,,,0.365944,0.5934
 MER-8410,2026-09-06,train,84.8354,0,medium,low_confidence,,NORMAL,,,,,,,,0.459416,0.7449
-MER-8410,2026-09-07,train,95.0819,1,high,low_confidence,S1,DROP_VOLUME,transaction_count,9,14.0,category_expanding_median,-35.71,lower-tail statistic 2.50 (-log10 p); driven by a run of consecutive quiet days; 3-day volume 23 against an expected 42.0,"Merchant MER-8410 recorded 9 transactions on 2026-09-07, below its reference level of 14.00 transactions a day (category_expanding_median). This is consistent with a drop in transaction activity (S1), driven by a run of consecutive quiet days. Under the merchant's own historical pattern a day at least this extreme would be expected about once in 315 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Check whether the merchant's terminals, gateway connectivity or acquiring link were affected around this date.",0.362887,0.5884
+MER-8410,2026-09-07,train,95.0819,0,high,low_confidence,,NORMAL,,,,,,,,0.362887,0.5884
 MER-8410,2026-09-08,train,68.6298,0,low,monitored,,NORMAL,,,,,,,,0.438643,0.7112
 MER-8410,2026-09-09,train,74.4008,0,low,monitored,,NORMAL,,,,,,,,0.510651,0.828
 MER-8410,2026-09-10,train,30.9672,0,none,monitored,,NORMAL,,,,,,,,0.407042,0.66
@@ -1674,12 +1674,12 @@ MER-8410,2026-10-22,train,48.3772,0,none,monitored,,NORMAL,,,,,,,,0.508189,0.824
 MER-8410,2026-10-23,train,69.6606,0,low,monitored,,NORMAL,,,,,,,,0.381027,0.6178
 MER-8410,2026-10-24,train,97.0792,1,high,monitored,S1,DROP_VOLUME,transaction_count,2,11.0,merchant_own_28d_median,-81.82,lower-tail statistic 3.78 (-log10 p); driven by a run of consecutive quiet days; 3-day volume 13 against an expected 33.0,"Merchant MER-8410 recorded 2 transactions on 2026-10-24, below its reference level of 11.00 transactions a day (merchant_own_28d_median). This is consistent with a drop in transaction activity (S1), driven by a run of consecutive quiet days. Under the merchant's own historical pattern a day at least this extreme would be expected about once in 5,998 days. Check whether the merchant's terminals, gateway connectivity or acquiring link were affected around this date.",0.515955,0.8366
 MER-8657,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.366628,0.5945
-MER-8657,2026-09-02,train,27.53,0,none,low_confidence,,NORMAL,,,,,,,,0.483035,0.7832
-MER-8657,2026-09-03,train,23.4945,0,none,low_confidence,,NORMAL,,,,,,,,0.35505,0.5757
-MER-8657,2026-09-04,train,16.6777,0,none,low_confidence,,NORMAL,,,,,,,,0.402406,0.6525
+MER-8657,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.481399,0.7806
+MER-8657,2026-09-03,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.349811,0.5672
+MER-8657,2026-09-04,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.403009,0.6535
 MER-8657,2026-09-05,train,20.2259,0,none,low_confidence,,NORMAL,,,,,,,,0.504608,0.8182
 MER-8657,2026-09-06,train,42.0428,0,none,low_confidence,,NORMAL,,,,,,,,0.364187,0.5905
-MER-8657,2026-09-07,train,95.4612,1,high,low_confidence,S1,DROP_VOLUME,transaction_count,7,19.5,category_expanding_median,-64.1,lower-tail statistic 2.69 (-log10 p); driven by today's volume on its own; 3-day volume 42 against an expected 58.5,"Merchant MER-8657 recorded 7 transactions on 2026-09-07, below its reference level of 19.50 transactions a day (category_expanding_median). This is consistent with a drop in transaction activity (S1), driven by today's volume on its own. Under the merchant's own historical pattern a day at least this extreme would be expected about once in 495 days. This merchant does not yet have enough history of its own, so the reference below comes from other merchants in the same category and is lower confidence; only volume-based signals are assessed for it. Check whether the merchant's terminals, gateway connectivity or acquiring link were affected around this date.",0.392984,0.6372
+MER-8657,2026-09-07,train,95.4612,0,high,low_confidence,,NORMAL,,,,,,,,0.392984,0.6372
 MER-8657,2026-09-08,train,96.5231,1,high,monitored,S1,DROP_VOLUME,transaction_count,14,20.0,merchant_own_28d_median,-30.0,lower-tail statistic 3.35 (-log10 p); driven by a run of consecutive quiet days; 3-day volume 34 against an expected 60.0,"Merchant MER-8657 recorded 14 transactions on 2026-09-08, below its reference level of 20.00 transactions a day (merchant_own_28d_median). This is consistent with a drop in transaction activity (S1), driven by a run of consecutive quiet days. Under the merchant's own historical pattern a day at least this extreme would be expected about once in 2,237 days. Check whether the merchant's terminals, gateway connectivity or acquiring link were affected around this date.",0.486129,0.7882
 MER-8657,2026-09-09,train,14.9163,0,none,monitored,,NORMAL,,,,,,,,0.38297,0.621
 MER-8657,2026-09-10,train,41.4078,0,none,monitored,,NORMAL,,,,,,,,0.406214,0.6586
@@ -1728,7 +1728,7 @@ MER-8657,2026-10-22,train,14.6176,0,none,monitored,,NORMAL,,,,,,,,0.414863,0.672
 MER-8657,2026-10-23,train,37.1313,0,none,monitored,,NORMAL,,,,,,,,0.530054,0.8594
 MER-8657,2026-10-24,train,72.8288,0,low,monitored,,NORMAL,,,,,,,,0.432407,0.7011
 MER-8904,2026-09-01,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.34426,0.5582
-MER-8904,2026-09-02,train,75.9339,0,low,low_confidence,,NORMAL,,,,,,,,0.463776,0.752
+MER-8904,2026-09-02,train,0.0,0,none,not_monitored,,NORMAL,,,,,,,,0.41707,0.6763
 MER-8904,2026-09-03,train,35.5197,0,none,low_confidence,,NORMAL,,,,,,,,0.380746,0.6174
 MER-8904,2026-09-04,train,11.1447,0,none,low_confidence,,NORMAL,,,,,,,,0.357557,0.5798
 MER-8904,2026-09-05,train,18.6911,0,none,low_confidence,,NORMAL,,,,,,,,0.385296,0.6247

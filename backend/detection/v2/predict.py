@@ -33,7 +33,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import calibration as C
 import detectors as D
-import explanations as E
+import narrative as E
 import references as R
 import supplementary as S
 

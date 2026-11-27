@@ -149,6 +149,18 @@ def apply_scores(df, thresholds):
     out["is_anomaly_pred"] = (out["anomaly_score"] >= ALERT_SCORE).astype(int)
     # Defensive: a row that was never assessed must never be flagged.
     out.loc[out["monitoring_state"] == "not_monitored", "is_anomaly_pred"] = 0
+
+    # A `low_confidence` row carries a score for context but never raises an
+    # alert. A cross-merchant reference describes the *category*, not the
+    # merchant: with fewer than a week of its own history there is no way to
+    # separate "unusual for this merchant" from "this merchant is larger or
+    # smaller than its peers". Permitting alerts here flagged 7 of 210 such rows
+    # -- a merchant with 24 transactions against a category median of 12 is a
+    # bigger-than-typical merchant, not an anomaly -- which is precisely the
+    # "never flag a merchant simply because it is new" rule being broken
+    # (docs/evaluation_protocol.md section 5). The detector declines to decide
+    # and says so through the monitoring state instead.
+    out.loc[out["monitoring_state"] == "low_confidence", "is_anomaly_pred"] = 0
     return out
 
 

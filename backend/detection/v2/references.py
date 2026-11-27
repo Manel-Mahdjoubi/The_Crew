@@ -33,6 +33,13 @@ PROCESSED = ROOT / "data" / "processed"
 
 WINDOW = 28          # length of the trailing reference window, in days
 MIN_OWN_DAYS = 7     # own history required before a merchant is `monitored`
+MIN_CATEGORY_ROWS = 7   # prior same-category merchant-days required before a
+                         # category reference is considered usable at all. Without
+                         # this, a merchant's second day is judged against a
+                         # "category" built from 4-5 merchant-days, whose sample
+                         # dispersion badly understates the real spread between
+                         # merchants -- which made the test anti-conservative
+                         # exactly where it needed to be cautious.
 MAD_TO_SIGMA = 1.4826       # consistency constant: MAD -> sigma for a normal
 LOG_AMOUNT_SIGMA_FLOOR = 0.10   # a merchant whose daily median amount never moves
                                  # would otherwise divide by ~0
@@ -153,7 +160,8 @@ def build_references(train_md, test_md):
 
     # ---- monitoring state ---------------------------------------------------
     has_own = combined["own_ref_count"].notna()
-    has_category = combined["cat_ref_count"].notna()
+    has_category = (combined["cat_ref_count"].notna()
+                    & (combined["cat_prior_rows"] >= MIN_CATEGORY_ROWS))
     combined["monitoring_state"] = np.select(
         [has_own, has_category],
         [MONITORED, LOW_CONFIDENCE],
