@@ -9,15 +9,15 @@
   ],
   "detector_output_available": true,
   "detector_flags_used": false,
-  "detector_flagged_days": 152,
+  "detector_flagged_days": 150,
   "candidate_wape_normal_days": {
-    "gamma_poisson_all_no_detector": 0.2241,
-    "gamma_poisson_all": 0.2247,
-    "gamma_poisson_56d": 0.2249,
-    "gamma_poisson_28d": 0.2258,
-    "gamma_poisson_all_no_exclusion": 0.2259,
-    "gamma_poisson_14d": 0.2305,
-    "gradient_boosting": 0.2405
+    "gamma_poisson_all_no_detector": 0.2244,
+    "gamma_poisson_all": 0.2249,
+    "gamma_poisson_56d": 0.2251,
+    "gamma_poisson_28d": 0.226,
+    "gamma_poisson_all_no_exclusion": 0.2263,
+    "gamma_poisson_14d": 0.2308,
+    "gradient_boosting": 0.242
   },
   "ml_alternative": {
     "name": "gradient_boosting",
@@ -62,12 +62,12 @@
   },
   "amount_ratio_q10_q90": {
     "merchant": [
-      0.5637744688723507,
-      1.449489406798985
+      0.5643755338650114,
+      1.4547099895058961
     ],
     "network": [
-      0.879973722063476,
-      1.1525503412241973
+      0.8786391526641686,
+      1.1574310602862352
     ]
   }
 }
