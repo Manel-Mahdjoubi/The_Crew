@@ -136,12 +136,18 @@ def _unusual_days(hist, usable, factors):
     return pd.Series((mu > 0) & ((low < UNUSUAL_TAIL) | (high < UNUSUAL_TAIL)), index=hist.index)
 
 
-def fit(history, window_days=None, exclude_unusual=True):
-    """Fit the forecast model on `history` (all rows are treated as the past)."""
+def fit(history, window_days=None, exclude_unusual=True, use_detector=True):
+    """Fit the forecast model on `history` (all rows are treated as the past).
+
+    use_detector: also keep days flagged in outputs/anomalies.csv out of
+    "normal". False ignores the detector, to measure what it changes.
+    """
     hist = history.reset_index(drop=True)
     origin = hist["date"].max()
 
-    known_anomaly = (hist["label"] == 1) | (hist["detected"] == 1)
+    known_anomaly = hist["label"] == 1
+    if use_detector:
+        known_anomaly |= hist["detected"] == 1
     usable = ~hist["is_holiday"]
     if exclude_unusual:
         usable &= ~known_anomaly
@@ -220,6 +226,39 @@ def fit(history, window_days=None, exclude_unusual=True):
 # Predicting
 # ---------------------------------------------------------------------------
 
+QUANTILES = [("lower_80", 0.10), ("upper_80", 0.90), ("lower_95", 0.025), ("upper_95", 0.975)]
+NORMAL_Z = [("lower_80", -1.2816), ("upper_80", 1.2816), ("lower_95", -1.96), ("upper_95", 1.96)]
+
+
+def forecast_days(model, horizon=7):
+    """One row per merchant x forecast day, carrying the merchant's fitted attributes."""
+    dates = pd.date_range(model.origin + pd.Timedelta(days=1), periods=horizon)
+    rows = model.merchants.reset_index().merge(
+        pd.DataFrame({"date": dates, "horizon": range(1, horizon + 1)}), how="cross")
+    return add_calendar(rows)
+
+
+def network_from(rows, dispersion):
+    """Network forecast = sum of the merchants' expected counts. The interval
+    uses the summed variances, widened by the network dispersion."""
+    net = rows.groupby(["date", "horizon"], as_index=False).agg(
+        forecast_count=("forecast_count", "sum"), variance=("variance", "sum"),
+        forecast_amount=("forecast_amount", "sum"), merchants=("merchant_id", "size"))
+    net = add_calendar(net)
+    sd = np.sqrt(net["variance"] * dispersion)
+    for name, z in NORMAL_Z:
+        net[name] = np.clip(net["forecast_count"] + z * sd, 0, None).round()
+    return net
+
+
+def add_amount_bands(rows, net, amount_ratio=None):
+    """80% interval for the value, from empirical actual/forecast ratios (backtest)."""
+    for frame, scope in [(rows, "merchant"), (net, "network")]:
+        q = (amount_ratio or {}).get(scope)
+        frame["amount_lower_80"] = frame["forecast_amount"] * q[0] if q else np.nan
+        frame["amount_upper_80"] = frame["forecast_amount"] * q[1] if q else np.nan
+
+
 def predict(model, horizon=7, amount_ratio=None):
     """Forecast the `horizon` days after the origin.
 
@@ -228,31 +267,17 @@ def predict(model, horizon=7, amount_ratio=None):
     the 80% interval of the transaction value.
     Returns (merchant_forecast, network_forecast) DataFrames.
     """
-    dates = pd.date_range(model.origin + pd.Timedelta(days=1), periods=horizon)
-    m = model.merchants.reset_index()
-    rows = m.merge(pd.DataFrame({"date": dates, "horizon": range(1, horizon + 1)}), how="cross")
-    rows = add_calendar(rows)
-
+    rows = forecast_days(model, horizon)
     weight = model.weekday_factors[rows["dow"].to_numpy()] * np.where(rows["is_holiday"], model.holiday_factor, 1.0)
     p = rows["beta"] / (rows["beta"] + weight)
     dist = stats.nbinom(rows["alpha"], p)
     rows["forecast_count"] = rows["alpha"] * weight / rows["beta"]
     rows["variance"] = rows["forecast_count"] * (1 + weight / rows["beta"])
-    for name, q in [("lower_80", 0.10), ("upper_80", 0.90), ("lower_95", 0.025), ("upper_95", 0.975)]:
+    for name, q in QUANTILES:
         rows[name] = dist.ppf(q)
     rows["forecast_amount"] = rows["forecast_count"] * rows["ticket"]
     rows["normal_level"] = rows["level"] * model.weekday_factors[rows["dow"].to_numpy()]
 
-    net = rows.groupby(["date", "horizon"], as_index=False).agg(
-        forecast_count=("forecast_count", "sum"), variance=("variance", "sum"),
-        forecast_amount=("forecast_amount", "sum"), merchants=("merchant_id", "size"))
-    net = add_calendar(net)
-    sd = np.sqrt(net["variance"] * model.network_dispersion)
-    for name, z in [("lower_80", -1.2816), ("upper_80", 1.2816), ("lower_95", -1.96), ("upper_95", 1.96)]:
-        net[name] = np.clip(net["forecast_count"] + z * sd, 0, None).round()
-
-    for frame, scope in [(rows, "merchant"), (net, "network")]:
-        q = (amount_ratio or {}).get(scope)
-        frame["amount_lower_80"] = frame["forecast_amount"] * q[0] if q else np.nan
-        frame["amount_upper_80"] = frame["forecast_amount"] * q[1] if q else np.nan
+    net = network_from(rows, model.network_dispersion)
+    add_amount_bands(rows, net, amount_ratio)
     return rows, net

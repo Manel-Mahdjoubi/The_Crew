@@ -337,3 +337,37 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** forecast the usual level, and add an `inactive_at_origin` alert stating how many transactions per day are missing if inactivity continues. Network intervals are widened by a dispersion factor measured on all non-holiday days (anomalies included), so they cover what the network really does, while the expected value stays "normal".
 - **Evidence:** An operator needs the reference to judge whether a merchant has recovered; a forecast of 0 would hide the shortfall. Network 80%/95% coverage in the backtest is 78%/90%: slightly narrow, documented in `docs/forecast_evaluation.md`.
 - **Would change if:** operators prefer a "most likely outcome" view; then add a second series that persists the current inactivity.
+
+## D-034 — The forecast tests the detector's flags but does not use them (evidence-based)
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** `outputs/anomalies.csv` now exists (152 flagged days: 113 train, 39 test). Should the forecast keep those days out of "normal" (D-030)?
+- **Options:** always use the flags; never use them; compare both in the backtest and let the existing selection rule decide.
+- **Decision:** both variants are backtest candidates on the same scored days. The rule (lowest merchant WAPE on normal days, D-031) currently keeps **Gamma-Poisson without detector flags**: training labels plus the robust filter. `forecast_summary.json` records `detector_output_available` and `detector_flags_used` separately, and the Look ahead page states the result.
+- **Evidence:**
+  - Merchant WAPE on normal days: 22.4% without the flags vs 22.5% with them; better without in 28 of 40 origins (by 0.07 points on average).
+  - After an anomaly: 21.1% vs 21.6%.
+  - New merchant: 23.9% vs 36.0%. The flags remove 2 of MER-6060's 11 days.
+  - Network: 4.3% vs 4.2% (the flags help slightly there).
+  - Why: the labels and the robust filter already remove the large outages, and the 94 extra training flags are mostly moderate days.
+- **Would change if:** a retrained detector flags fewer moderate days. Rerunning the forecast re-tests this automatically.
+
+## D-035 — Gradient boosting tried as the ML alternative and rejected
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** Is a machine-learning forecaster more accurate than the Gamma-Poisson count model?
+- **Options:** Gamma-Poisson only; add an ML model to the same backtest.
+- **Decision:** `backend/forecast/ml_model.py` is a backtest candidate:
+  - **Model:** `HistGradientBoostingRegressor`, Poisson loss.
+  - **Features:** 28- and 7-day levels, the mean of the target weekday, weekday, horizon, history length, category.
+  - **Training data:** clean targets only, with no target after the origin.
+  - **Hyperparameters:** fixed in advance, not tuned on the backtest.
+
+  It is rejected by the selection rule and kept as the documented alternative.
+- **Evidence:**
+  - Merchant WAPE on normal days: 24.1% vs 22.4% for Gamma-Poisson; after an anomaly: 23.4% vs 21.1%.
+  - Network: 4.8% vs 4.3%.
+  - 80% interval coverage: 80.6% vs 83.0%.
+  - It still beats both baselines (25.8%, 34.6%).
+  - At ~13 transactions/day most variation is Poisson noise, so the extra flexibility does not pay off.
+- **Would change if:** a longer history gives the trees more signal (trend, paydays, holidays). Rerunning the forecast re-tests it automatically.

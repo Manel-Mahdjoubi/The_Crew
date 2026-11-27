@@ -1,0 +1,73 @@
+{
+  "origin": "2026-11-13",
+  "horizon_days": 7,
+  "chosen_method": "gamma_poisson_all_no_detector",
+  "selection_rule": "lowest merchant-level WAPE on normal days in the rolling-origin backtest",
+  "backtest_origins": [
+    "2026-09-28",
+    "2026-11-06"
+  ],
+  "detector_output_available": true,
+  "detector_flags_used": false,
+  "detector_flagged_days": 152,
+  "candidate_wape_normal_days": {
+    "gamma_poisson_all_no_detector": 0.2241,
+    "gamma_poisson_all": 0.2247,
+    "gamma_poisson_56d": 0.2249,
+    "gamma_poisson_28d": 0.2258,
+    "gamma_poisson_all_no_exclusion": 0.2259,
+    "gamma_poisson_14d": 0.2305,
+    "gradient_boosting": 0.2405
+  },
+  "ml_alternative": {
+    "name": "gradient_boosting",
+    "estimator": "HistGradientBoostingRegressor",
+    "parameters": {
+      "loss": "poisson",
+      "max_iter": 200,
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40,
+      "l2_regularization": 1.0,
+      "early_stopping": false,
+      "random_state": 0
+    },
+    "features": [
+      "level_28",
+      "level_7",
+      "weekday_mean_4",
+      "target_dow",
+      "horizon",
+      "history_days",
+      "category"
+    ]
+  },
+  "weekday_factors": {
+    "Monday": 0.9684,
+    "Tuesday": 0.9525,
+    "Wednesday": 0.9535,
+    "Thursday": 0.9301,
+    "Friday": 1.0989,
+    "Saturday": 1.1271,
+    "Sunday": 0.9695
+  },
+  "holiday_factor": 0.6093,
+  "holiday_days_seen": 1,
+  "network_dispersion": 1.1836,
+  "prior_weight_days": 2.0,
+  "unusual_tail_probability": 0.001,
+  "excluded_merchant_days": {
+    "anomaly": 31,
+    "unusual_count": 18
+  },
+  "amount_ratio_q10_q90": {
+    "merchant": [
+      0.5637744688723507,
+      1.449489406798985
+    ],
+    "network": [
+      0.879973722063476,
+      1.1525503412241973
+    ]
+  }
+}

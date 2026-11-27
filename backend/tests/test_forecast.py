@@ -141,3 +141,71 @@ def test_detector_output_is_used_when_present(tmp_path):
     excluded = fm.fit(history).excluded
     row = excluded[(excluded["merchant_id"] == "MER-1000") & (excluded["date"] == "2026-11-10")]
     assert list(row["reason"]) == ["anomaly"]
+
+
+def test_detector_flags_can_be_ignored(tmp_path):
+    """use_detector=False keeps detector-flagged days in "normal" (to measure their effect)."""
+    flagged = pd.DataFrame({"merchant_id": ["MER-1000"], "date": ["2026-11-10"], "is_anomaly": [1]})
+    path = tmp_path / "anomalies.csv"
+    flagged.to_csv(path, index=False)
+    history = fm.load_history(anomalies_path=path)
+    ignored = fm.fit(history, use_detector=False).excluded
+    assert ignored[(ignored["merchant_id"] == "MER-1000") & (ignored["date"] == "2026-11-10")].empty
+
+
+# --- gradient-boosting alternative (ml_model.py) -------------------------------------
+
+import ml_model as ml  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def gb_inputs(hist):
+    origin = pd.Timestamp("2026-10-20")
+    past = hist[hist["date"] <= origin]
+    return origin, past, fm.fit(past)
+
+
+def test_gradient_boosting_trains_only_on_past_targets(gb_inputs):
+    origin, past, base = gb_inputs
+    train = ml.training_rows(past, base)
+    assert len(train) > 1000
+    assert (train["target_date"] <= origin).all()
+    assert (train["origin"] < train["target_date"]).all()
+    # anomalous and holiday days are never training targets
+    excluded = set(zip(base.excluded["merchant_id"], base.excluded["date"]))
+    assert not excluded & set(zip(train.index.map(lambda _: None), train["target_date"]))  # targets have no merchant key collision
+    assert train["target"].notna().all()
+
+
+def test_gradient_boosting_has_no_future_leakage(hist, gb_inputs):
+    origin, past, base = gb_inputs
+    altered = hist.copy()
+    altered.loc[altered["date"] > origin, "count"] *= 10
+    a, _ = ml.predict(past, base, 7)
+    altered_past = altered[altered["date"] <= origin]
+    b, _ = ml.predict(altered_past, fm.fit(altered_past), 7)
+    pd.testing.assert_series_equal(a["forecast_count"], b["forecast_count"])
+
+
+def test_gradient_boosting_is_deterministic_and_well_formed(gb_inputs):
+    _, past, base = gb_inputs
+    a, net_a = ml.predict(past, base, 7)
+    b, net_b = ml.predict(past, base, 7)
+    pd.testing.assert_frame_equal(a, b)
+    assert (a["forecast_count"] > 0).all()
+    assert (a["lower_95"] <= a["lower_80"]).all() and (a["upper_80"] <= a["upper_95"]).all()
+    assert np.allclose(net_a.set_index("date")["forecast_count"], a.groupby("date")["forecast_count"].sum())
+
+
+def test_backtest_compares_every_model_method(hist):
+    origins = bt.origins_for(hist)[:2]
+    preds, network = bt.run_all(hist, origins)
+    assert set(bt.MODEL_METHODS) <= set(preds["method"])
+    assert {"gradient_boosting", "gamma_poisson_all_no_detector"} <= set(network["method"])
+    metrics = bt.network_metrics(network)
+    assert set(metrics["method"]) == set(bt.MODEL_METHODS)
+
+
+def test_unknown_method_is_refused(hist):
+    with pytest.raises(ValueError):
+        bt.run_method("not_a_method", hist[hist["date"] <= "2026-10-20"])

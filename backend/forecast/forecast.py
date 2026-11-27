@@ -5,8 +5,9 @@ Extension E1 - Short-term activity forecast ("Look Ahead"). Pipeline entry point
 
 1. Loads the merchant-day history (train + test) from data/processed/ and,
    if present, the detector output outputs/anomalies.csv.
-2. Runs a rolling-origin backtest of every candidate method and two
-   baselines, and selects the method with the lowest WAPE on normal days.
+2. Runs a rolling-origin backtest of every candidate method (Gamma-Poisson
+   variants and a gradient-boosting model) and two baselines, and selects the
+   method with the lowest WAPE on normal days.
 3. Fits the selected method on all history and forecasts the next 7 days
    for each merchant and for the network, with 80% / 95% intervals and
    operator alerts.
@@ -29,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 import backtest as bt
+import ml_model as ml
 import model as fm
 from holidays import calendar_is_complete
 
@@ -111,30 +113,29 @@ def amount_ratios(preds_normal):
 def main():
     warnings.filterwarnings("ignore", category=RuntimeWarning)
     hist = fm.load_history()
-    detector_used = bool(hist["detected"].notna().any())
+    detector_available = bool(hist["detected"].notna().any())
     origins = bt.origins_for(hist, HORIZON)
     print(f"History: {hist['date'].min():%Y-%m-%d} -> {hist['date'].max():%Y-%m-%d}, "
-          f"{hist['merchant_id'].nunique()} merchants; detector output used: {detector_used}")
+          f"{hist['merchant_id'].nunique()} merchants; detector output available: {detector_available}")
     print(f"Backtest: {len(origins)} origins x {HORIZON} days, "
-          f"{len(bt.MODEL_CONFIGS)} model variants + {len(bt.BASELINES)} baselines")
+          f"{len(bt.MODEL_METHODS)} model variants + {len(bt.BASELINES)} baselines")
 
-    preds = bt.run(hist, origins, HORIZON)
+    preds, net_all = bt.run_all(hist, origins, HORIZON)
     metrics, scored = bt.evaluate(preds, bt.scoring_flags(hist))
+    metrics = pd.concat([metrics, bt.network_metrics(net_all)], ignore_index=True)
 
     main_rows = metrics[(metrics["scope"] == "merchant") & (metrics["subset"] == "normal") & (metrics["horizon"] == "all")]
-    candidates = main_rows[main_rows["method"].isin(bt.MODEL_CONFIGS)]
-    chosen = candidates.sort_values(["wape", "method"]).iloc[0]["method"]
-    config = bt.MODEL_CONFIGS[chosen]
-
-    net_bt = bt.network_backtest(hist, origins, config, HORIZON)
-    metrics = pd.concat([metrics, bt.network_metrics(net_bt, chosen)], ignore_index=True)
+    candidates = main_rows[main_rows["method"].isin(bt.MODEL_METHODS)].sort_values(["wape", "method"])
+    chosen = candidates.iloc[0]["method"]
 
     normal = scored[(scored["method"] == chosen) & ~scored["is_holiday"] & ~scored["anomalous"]]
+    net_bt = net_all[net_all["method"] == chosen]
     net_normal = net_bt[~net_bt["is_holiday"]]
     ratios = {"merchant": amount_ratios(normal), "network": amount_ratios(net_normal)}
 
-    model = fm.fit(hist, **config)
-    merchants, network = fm.predict(model, HORIZON, ratios)
+    merchants, network, model = bt.run_method(chosen, hist, HORIZON, ratios)
+    config = bt.MODEL_CONFIGS.get(chosen, bt.MODEL_CONFIGS[bt.BASE_METHOD])
+    detector_flags_used = detector_available and config.get("use_detector", True) and config.get("exclude_unusual", True)
     merchants = merchant_alerts(merchants, model)
     network = network_alerts(network, hist, model)
 
@@ -168,7 +169,12 @@ def main():
         "chosen_method": chosen,
         "selection_rule": "lowest merchant-level WAPE on normal days in the rolling-origin backtest",
         "backtest_origins": [f"{origins[0]:%Y-%m-%d}", f"{origins[-1]:%Y-%m-%d}"],
-        "detector_output_used": detector_used,
+        "detector_output_available": detector_available,
+        "detector_flags_used": bool(detector_flags_used),
+        "detector_flagged_days": int((hist["detected"] == 1).sum()),
+        "candidate_wape_normal_days": {r.method: round(float(r.wape), 4) for r in candidates.itertuples()},
+        "ml_alternative": {"name": ml.NAME, "estimator": "HistGradientBoostingRegressor", "parameters": ml.PARAMS,
+                           "features": ml.FEATURES},
         "weekday_factors": dict(zip(fm.WEEKDAYS, np.round(model.weekday_factors, 4).tolist())),
         "holiday_factor": round(model.holiday_factor, 4),
         "holiday_days_seen": model.holiday_days_seen,
@@ -183,7 +189,7 @@ def main():
     view = metrics[(metrics["subset"] == "normal") & (metrics["horizon"] == "all")]
     print("\nBacktest on normal days (lower WAPE is better):")
     print(view[["method", "scope", "n", "mae", "wape", "coverage_80", "coverage_95"]].round(3).to_string(index=False))
-    print(f"\nChosen method: {chosen}")
+    print(f"\nChosen method: {chosen} (detector flags used: {bool(detector_flags_used)})")
     print(f"Forecast {network['date'].iloc[0]} -> {network['date'].iloc[-1]}: "
           f"{len(merchants)} merchant rows, {(merchants['alerts'] != '').sum()} with alerts")
     print("Wrote outputs/forecasts.csv, forecast_network.csv, forecast_backtest.csv, forecast_summary.json")
