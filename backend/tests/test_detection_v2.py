@@ -195,6 +195,59 @@ def test_category_reference_uses_only_prior_dates(scored):
     assert (with_category["cat_prior_rows"] > 0).all()
 
 
+@needs_data
+def test_label_columns_never_enter_the_test_path(scored):
+    """
+    D3: build_references concatenates both splits, which used to carry the
+    training frame's label columns into the test reference as 711 NaNs -- an
+    all-NaN column shaped exactly like the ground truth, sitting in the
+    prediction path, which collided on a later merge and silently produced
+    `_x`/`_y` columns instead of raising.
+    """
+    train, test, _ = scored
+    for column in P.LABEL_COLUMNS:
+        assert column not in test.columns, \
+            f"{column} must not exist anywhere in the test path"
+    # and nothing anywhere acquired a merge-collision suffix
+    for frame, name in ((train, "train"), (test, "test")):
+        collided = [c for c in frame.columns if c.endswith(("_x", "_y"))]
+        assert not collided, f"{name} has merge-collision columns: {collided}"
+    # the training labels are still intact, for the evaluation script
+    for column in P.LABEL_COLUMNS:
+        assert column in train.columns
+    assert int(train["is_anomaly"].sum()) == 31
+
+
+@needs_data
+def test_predictions_are_identical_without_any_label_column(frames):
+    """
+    The strongest statement available: delete the ground truth outright and the
+    pipeline must produce bit-identical predictions. If a label influenced any
+    score, this cannot pass.
+    """
+    train_md, test_md, _ = frames
+    stripped = train_md.drop(columns=[c for c in P.LABEL_COLUMNS if c in train_md.columns])
+    assert not [c for c in stripped.columns if c in P.LABEL_COLUMNS]
+
+    with_labels = P.prepare(train_md.copy(), test_md.copy())
+    without_labels = P.prepare(stripped.copy(), test_md.copy())
+
+    # thresholds and the dispersion estimate must be bit-identical
+    assert with_labels[2] == without_labels[2], "thresholds moved when labels were deleted"
+    assert with_labels[3] == without_labels[3], "dispersion moved when labels were deleted"
+
+    checked = ["anomaly_score", "is_anomaly_pred", "ref_count"] + list(D.DETECTOR_NAMES)
+    for index, split in ((0, "train"), (1, "test")):
+        left, right = with_labels[index], without_labels[index]
+        assert len(left) == len(right)
+        for column in checked:
+            np.testing.assert_array_equal(
+                pd.to_numeric(left[column], errors="coerce").to_numpy(),
+                pd.to_numeric(right[column], errors="coerce").to_numpy(),
+                err_msg=f"{split}.{column} changed when the labels were deleted",
+            )
+
+
 def test_detector_modules_never_read_labels():
     """
     No module that produces a score may read a label column. evaluate.py may,

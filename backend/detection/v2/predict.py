@@ -45,6 +45,11 @@ OUT_DIR = ROOT / "outputs" / "v2"
 #: is region A; the labelled development window follows it.
 CALIBRATION_END = "2026-10-16"
 
+#: Columns that carry ground truth, held out of the scoring path entirely.
+#: Named here, in the one module that is allowed to know about them, so the
+#: reference and detector modules never mention them at all.
+LABEL_COLUMNS = ("is_anomaly", "anomaly_type")
+
 CRITICALITY_BANDS = [(98.0, "critical"), (95.0, "high"), (80.0, "medium"), (55.0, "low")]
 CRITICALITY_NONE = "none"
 
@@ -89,7 +94,28 @@ def prepare(train_md=None, test_md=None):
     """
     if train_md is None or test_md is None:
         train_md, test_md, _ = R.load_merchant_day()
-    train_ref, test_ref = R.build_references(train_md, test_md)
+
+    # Label-shaped columns are removed before anything else touches the data.
+    #
+    # build_references concatenates the two splits onto one continuous calendar,
+    # which used to carry the training frame's `is_anomaly` and `anomaly_type`
+    # into the *test* reference as columns of 711 NaNs. Nothing read them, but
+    # they are a standing hazard: an all-NaN column shaped exactly like the
+    # ground truth, present in the prediction path, which collided on a later
+    # merge and produced `_x`/`_y` suffixed columns instead of an error.
+    #
+    # Stripping them here rather than inside references.py keeps that module
+    # free of the label names entirely -- which is what
+    # test_detector_modules_never_read_labels checks -- and means the scoring
+    # path provably cannot see a label, because the columns do not exist in it.
+    # They are reattached to the training frame at the end, after every score is
+    # final, solely so the evaluation script can measure against them.
+    held_back = [column for column in LABEL_COLUMNS if column in train_md.columns]
+    labels = train_md[["merchant_id", "date"] + held_back] if held_back else None
+    train_features = train_md.drop(columns=held_back)
+    test_features = test_md.drop(columns=[c for c in LABEL_COLUMNS if c in test_md.columns])
+
+    train_ref, test_ref = R.build_references(train_features, test_features)
 
     # Mandatory business rules are evaluated from the transaction files, which
     # the merchant-day files cannot express: they carry a contactless *count*,
@@ -114,6 +140,17 @@ def prepare(train_md=None, test_md=None):
     model, medians, reference_quantile = S.fit(calibration_rows, C.ALERT_BUDGET)
     train_scored = S.add_supplementary_columns(train_scored, model, medians, reference_quantile)
     test_scored = S.add_supplementary_columns(test_scored, model, medians, reference_quantile)
+
+    # Every score above is now final. Reattaching the held-back labels to the
+    # training frame cannot influence them; it only lets the evaluation script
+    # measure against the ground truth. The test frame never gets them back:
+    # it has no labels, and a column of NaNs pretending otherwise is exactly
+    # the hazard this removed.
+    if labels is not None:
+        before = len(train_scored)
+        train_scored = train_scored.merge(labels, on=["merchant_id", "date"],
+                                          how="left", validate="one_to_one")
+        assert len(train_scored) == before, "reattaching labels changed the row count"
 
     return train_scored, test_scored, thresholds, dispersion
 
