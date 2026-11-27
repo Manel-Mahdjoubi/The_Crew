@@ -167,7 +167,7 @@ test("normal use has no console errors, failed requests or API error responses",
 });
 
 const ROUTES = ["/", "/incidents", "/incidents/:shared", "/incidents/:active", "/anomalies", "/anomalies/MER-7175/2026-10-25",
-  "/merchants", "/merchants/MER-7175", "/merchants/MER-7175?tab=transactions", "/method"];
+  "/merchants", "/merchants/MER-7175", "/merchants/MER-7175?tab=transactions", "/notifications", "/method"];
 
 test("no forbidden wording or card data on any page", async ({ page, request }) => {
   for (const path of ROUTES) {
