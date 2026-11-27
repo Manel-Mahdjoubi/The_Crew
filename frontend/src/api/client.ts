@@ -1,7 +1,7 @@
 // The only module that talks to the backend. Every request goes through `request()`.
 import type {
-  Anomaly, BacktestPage, Dashboard, FilterOptions, ForecastOverview, Incident, IncidentDetail, MerchantDetail,
-  MerchantForecast, MerchantSummary, NotedPage, Page, Transaction,
+  Anomaly, BacktestPage, Dashboard, EmailSent, EmailStatus, FilterOptions, ForecastOverview, Incident, IncidentDetail,
+  MerchantDetail, MerchantForecast, MerchantSummary, NotedPage, Page, Transaction,
 } from "./types";
 
 // One place for the backend address. Default: explicit IPv4, because uvicorn listens on 127.0.0.1 by default
@@ -36,10 +36,11 @@ function query(params: Params): string {
 /** status 0 = no HTTP response at all (not running, unreachable, blocked by CORS, or timed out). */
 export const isConnectionError = (error: unknown) => error instanceof ApiError && error.status === 0;
 
-async function request<T>(path: string, params: Params = {}): Promise<T> {
+async function request<T>(path: string, params: Params = {}, method: "GET" | "POST" = "GET",
+  headers: Record<string, string> = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}${query(params)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await fetch(`${API_BASE_URL}${path}${query(params)}`, { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
       throw new ApiError(0, `The API at ${API_BASE_URL} did not answer within ${TIMEOUT_MS / 1000} seconds.`);
@@ -109,4 +110,15 @@ export const api = {
 
   forecastBacktest: (f: { scope?: string; subset?: string; horizon?: string; method?: string } = {}) =>
     request<BacktestPage>("/api/forecast/backtest", { ...f }),
+
+  // Email alerts: the server holds the provider key and the administrator recipients;
+  // the request carries no address, so the browser can never choose who receives an email.
+  emailStatus: () => request<EmailStatus>("/api/alerts/email/status"),
+  // The custom header makes browsers run a CORS preflight, so other websites cannot trigger a send.
+  sendIncidentEmail: (id: string) =>
+    request<EmailSent>(`/api/incidents/${encodeURIComponent(id)}/email-alert`, {}, "POST",
+      { "X-SATIM-Action": "send-email-alert" }),
 };
+
+/** The rendered alert email, served by the backend without sending anything. */
+export const emailPreviewUrl = (id: string) => `${API_BASE_URL}/api/incidents/${encodeURIComponent(id)}/email-alert/preview`;

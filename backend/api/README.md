@@ -33,6 +33,9 @@ uvicorn backend.api.main:app --reload --reload-dir backend   # from the reposito
 | `GET /api/forecast/merchants` | One entry per merchant: its 7 forecast days (`forecasts.csv`), 7-day expected totals and alert codes. Filters: `merchant_id`, `category`, `alert`; `sort_by`, `order` |
 | `GET /api/forecast/merchants/{merchant_id}` | One merchant's forecast; **404** if unknown |
 | `GET /api/forecast/backtest` | Measured accuracy of every forecast method (`forecast_backtest.csv`); filters `scope`, `subset`, `horizon`, `method` |
+| `GET /api/alerts/email/status` | Email-alert configuration: configured or not, missing variable names, masked recipients; never the key ([backend/alerts](../alerts/README.md)) |
+| `GET /api/incidents/{incident_id}/email-alert/preview` | The incident's alert email as HTML; sends nothing |
+| `POST /api/incidents/{incident_id}/email-alert` | The only write action: emails the incident to the configured administrator(s). No body; recipients come from the server; requires the header `X-SATIM-Action: send-email-alert`. **403** header missing, **404** unknown, **409** not eligible, **429** cooldown (10 min per incident) or hourly cap (20), **503** not configured, **502** provider failure. It sends an email; it does not change any data |
 
 Common filters, validated the same way everywhere: `merchant_id`,
 `start_date`, `end_date` (inclusive, `YYYY-MM-DD`), `category`, `channel`.
