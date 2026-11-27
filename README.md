@@ -75,11 +75,17 @@ pytest backend/tests
 
 ## 5. Start the backend API
 
+Run it **from the repository root** (from another folder it fails with
+`No module named 'backend'`), and keep this terminal open while you use the frontend:
+
 ```bash
-uvicorn backend.api.main:app --reload
+uvicorn backend.api.main:app --reload --reload-dir backend
 ```
 
-Then open http://localhost:8000/docs to try every endpoint. The API serves
+`--reload-dir backend` restarts the API when backend code changes without scanning
+`frontend/node_modules`. The API listens on `http://127.0.0.1:8000`.
+
+Then open http://127.0.0.1:8000/docs to try every endpoint. The API serves
 the cleaned data (dashboard, merchants, transactions, filters), the
 anomaly detector's predictions (`/api/anomalies`) and the incident queue
 with E3 priorities (`/api/incidents`). The forecast is not built; see
@@ -87,13 +93,18 @@ with E3 priorities (`/api/incidents`). The forecast is not built; see
 
 ## 6. Start the frontend
 
-⏳ Coming soon:
+In a **second** terminal, with the API from section 5 still running:
 
 ```bash
 cd frontend
-npm install
-npm run dev
+npm install        # first time only
+npm run dev        # http://localhost:5173
 ```
+
+The frontend reads the API address from `VITE_API_BASE_URL` (default
+`http://127.0.0.1:8000`; see `frontend/.env.example`). If the API is not running, every page
+shows a banner with the command above and reloads by itself once the API answers. Details and
+end-to-end tests: [frontend/README.md](frontend/README.md).
 
 ---
 

@@ -8,11 +8,12 @@ or reads the raw CSVs.
 
 ```bash
 pip install -r backend/requirements.txt
-uvicorn backend.api.main:app --reload      # from the repository root
+uvicorn backend.api.main:app --reload --reload-dir backend   # from the repository root
 ```
 
-- API: http://localhost:8000
-- Interactive documentation (try every endpoint): http://localhost:8000/docs
+- API: http://127.0.0.1:8000 (uvicorn listens on IPv4; on some machines `localhost` resolves to IPv6 first)
+- Interactive documentation (try every endpoint): http://127.0.0.1:8000/docs
+- `--reload-dir backend` keeps the auto-reload from scanning `frontend/node_modules`.
 
 ## What is available now
 

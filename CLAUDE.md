@@ -47,7 +47,8 @@ python backend/pipeline.py                     # full pipeline (needs the 4 raw 
 python backend/incidents/build_incidents.py    # E4 only
 python backend/incidents/build_priorities.py   # E3 only
 pytest backend/tests                           # all tests
-uvicorn backend.api.main:app --reload          # API, docs at http://localhost:8000/docs
+uvicorn backend.api.main:app --reload --reload-dir backend   # API at http://127.0.0.1:8000 (docs: /docs)
+cd frontend && npm run dev                     # frontend at http://localhost:5173 (API must be running)
 git diff --check                               # before every commit
 ```
 
