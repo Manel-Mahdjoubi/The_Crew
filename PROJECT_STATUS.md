@@ -1,14 +1,14 @@
 # Project status
 
-_Last updated: 2026-11-27, on branch `feature/backend-api` at `2d1a121`. Update this file whenever a
+_Last updated: 2026-11-27, on branch `feature/backend-api` at `dbb66ee`. Update this file whenever a
 feature is finished, started or found broken._
 
 ## Current phase
 
-The backend is complete for the MVP: pipeline, anomaly detection, data and anomaly API, and two
-extensions (E4 incident correlation and E3 prioritization), all committed on `feature/backend-api`.
-**Nothing from this branch is pushed or merged into `main` yet.** The frontend, the incident API and
-the business pack (B1–B4) have not started.
+The backend is complete for the MVP: pipeline, anomaly detection, data, anomaly and incident API, and
+two extensions (E4 incident correlation and E3 prioritization), all committed on `feature/backend-api`.
+**Nothing from this branch is pushed or merged into `main` yet.** Next phase: the frontend (plan
+proposed, awaiting approval). The business pack (B1–B4) has not started.
 
 ### Git state
 
@@ -16,7 +16,7 @@ the business pack (B1–B4) have not started.
 |---|---|---|
 | `main` (local = GitHub) | `6bd5082` | Data preparation only (PR #1) |
 | `feature/project-structure` | local `4067e6b`, GitHub `1ca2c70` | Structure + model; local is 1 commit ahead (not pushed) |
-| `feature/backend-api` (current) | `2d1a121` | Structure + model + data API + anomaly API + E4 + E3. **Never pushed** |
+| `feature/backend-api` (current) | `dbb66ee` | Structure + model + data API + anomaly API + E4 + E3 + incident API. **Never pushed** |
 | `origin/feature/model` | `4067e6b` | Detection model (teammate; may keep changing) |
 | `origin/feature/api` | `0aa586a` | Data API (teammate; merged into `feature/backend-api`) |
 | `origin/feature/explanations` | `802d9a2` | Explanation module (teammate; **not merged**, see issues) |
@@ -24,6 +24,8 @@ the business pack (B1–B4) have not started.
 Commits on `feature/backend-api` after `main`:
 
 ```text
+dbb66ee feat: add incident API endpoints
+1f78478 docs: add CLAUDE.md, project status and decisions summary
 2d1a121 feat: implement incident prioritization (E3)
 9def8c8 feat: implement cross-merchant incident correlation (E4)
 9cd3859 feat: add anomaly prediction API endpoints
@@ -33,7 +35,7 @@ Commits on `feature/backend-api` after `main`:
 1ca2c70 chore: organize project structure and add pipeline entry point
 ```
 
-Uncommitted: `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` (documentation only).
+Working tree: clean (this status update is committed on top of `dbb66ee`).
 
 ## Implemented (verified in code and tests)
 
@@ -44,10 +46,11 @@ Uncommitted: `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` (documentatio
 | Submission file | `outputs/y_pred_anomalies.csv`, 711 template rows, verified before writing | `backend/detection/predict.py` |
 | Data API | `/api/health`, `/api/filters`, `/api/dashboard`, `/api/merchants`, `/api/merchants/{id}`, `/api/transactions` | `backend/api/`, D-018 |
 | Anomaly API | `/api/anomalies` (default `split=test`, `is_anomaly=1`), `/api/anomalies/{merchant_id}/{date}`; missing file → empty/404, invalid file → 500 | `backend/api/{outputs,routes}/anomalies.py`, `schemas_anomalies.py` |
+| Incident API | `/api/incidents` (E4 `incidents.csv` joined with E3 `incident_priority.csv`; default `split=test` in rank order; filters `split`, `status`, `scope`, `incident_type`, `min_priority`, `merchant_id`, date overlap; sort and paging) and `/api/incidents/{id}` (adds members with their anomaly rows); missing files → empty/404, incomplete or invalid → 500 | `backend/api/{outputs,routes}/incidents.py`, `schemas_incidents.py`, contracts §5 |
 | E4 incident correlation | Rules R1–R4; 38 incidents (test: 1 shared + 17 single-merchant; train: 0 + 20); `incidents.csv`, `incident_members.csv` | `backend/incidents/{evidence,correlation,build_incidents}.py`, D-020–D-024 |
 | E3 prioritization | Status per split (frozen-reference recovery), transaction estimates, 4 components, weighted priority, strict per-split rank, owner, action, reasons; `incident_priority.csv` (test rank 1: INC-036, active interruption) | `backend/incidents/{prioritization,build_priorities}.py`, D-025–D-029 |
 | Pipeline | 5 stages, `python backend/pipeline.py`; outputs reproduce byte-identically | `backend/pipeline.py` |
-| Tests | **247 passing** (`pytest backend/tests`), 1 warning: data API 25, anomaly API 51, data pipeline 4, detection 11, E4 97, E3 59 | `backend/tests/` |
+| Tests | **292 passing** (`pytest backend/tests`), 1 warning: data API 25, anomaly API 51, incident API 45, data pipeline 4, detection 11, E4 97, E3 59 | `backend/tests/` |
 | Docs | Run guide, architecture, contracts (§4, §4b, §4c), data docs, model evaluation, decision log (28 entries), `CLAUDE.md`, this file, `docs/DECISIONS.md` | `README.md`, `docs/` |
 
 ## Session log — 2026-11-27
@@ -59,9 +62,12 @@ Uncommitted: `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` (documentatio
 3. **Anomaly API** (`9cd3859`): two endpoints following the API plug-in pattern; 51 tests.
 4. **E4 incident correlation** (`9def8c8`): evidence, grouping rules, entry point, two outputs, contract §4/§4b, D-020–D-024; 97 tests.
 5. **E3 prioritization** (`2d1a121`): status, recovery, estimates, components, ranking, owner, action, reasons, pipeline stage 5, contract §4c, D-025–D-029; 59 tests.
-6. **Project memory docs:** `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` (not yet committed).
+6. **Project memory docs** (`1f78478`): `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md`.
+7. **Incident API** (`dbb66ee`): `/api/incidents` and `/api/incidents/{id}` over the existing E3/E4 files (no output schema changed); 45 tests; contracts §5.
 
 Environment: FastAPI 0.165 and uvicorn 0.54 installed into the Anaconda base Python (no project virtualenv exists).
+Frontend tooling (outside the repo): the `frontend-design` plugin (user scope) and the Playwright MCP server
+(local scope) are installed; the 21st.dev MCP server still needs the user's API key.
 
 ### Files and components changed
 
@@ -70,6 +76,8 @@ Environment: FastAPI 0.165 and uvicorn 0.54 installed into the Anaconda base Pyt
 | `9cd3859` anomaly API | `backend/api/main.py` (2 lines), `backend/api/outputs/{__init__,anomalies}.py`, `backend/api/routes/anomalies.py`, `backend/api/schemas_anomalies.py`, `backend/tests/test_api_anomalies.py`, `backend/api/README.md`, `README.md` |
 | `9def8c8` E4 | `backend/incidents/{evidence,correlation,build_incidents}.py`, `backend/tests/test_{incident_evidence,incident_correlation,build_incidents}.py`, `outputs/{incidents,incident_members}.csv`, `backend/incidents/README.md`, `outputs/README.md`, `docs/contracts.md`, `docs/decision_log.md`, `README.md` |
 | `2d1a121` E3 | `backend/incidents/{prioritization,build_priorities}.py`, `backend/tests/test_{incident_prioritization,build_priorities}.py`, `outputs/incident_priority.csv`, `backend/pipeline.py` (1 line), `docs/contracts.md`, `docs/decision_log.md`, `backend/incidents/README.md`, `outputs/README.md`, `README.md` |
+| `1f78478` docs | `CLAUDE.md`, `PROJECT_STATUS.md`, `docs/DECISIONS.md` |
+| `dbb66ee` incident API | `backend/api/main.py` (router registration), `backend/api/outputs/incidents.py`, `backend/api/routes/incidents.py`, `backend/api/schemas_incidents.py`, `backend/tests/test_api_incidents.py`, `backend/api/README.md`, `docs/contracts.md`, `README.md` |
 
 Not changed this session: the detection model and its outputs, data preparation, `data/processed/`, the teammate's data API modules.
 
@@ -94,12 +102,12 @@ Not changed this session: the detection model and its outputs, data preparation,
 
 ## In progress
 
-Nothing is half-done in code. The three documentation files above are written but not committed.
+Nothing is half-done in code. The frontend implementation plan has been proposed and awaits approval
+(including the 21st.dev key, the branch to use and the design direction).
 
 ## Not yet implemented
 
 - **Frontend** (D1 web platform): nothing in `frontend/` except its README.
-- **Incident API**: `/api/incidents`, `/api/incidents/{id}` (the E3/E4 files exist but are not served).
 - **Anomaly fields in data endpoints**: active anomalies on the dashboard, latest score per merchant, anomaly history.
 - **Business pack B1–B4** (D5): `business/` holds only its README. E3's impact order and roles are stand-ins until B1/B2 exist.
 - **Extensions E1 (forecast) and E2 (conversational analyst)**: not started (not planned so far).
@@ -120,23 +128,23 @@ Nothing is half-done in code. The three documentation files above are written bu
 | `docs/architecture.md` outdated | Data flow and ownership table stop at `incidents.csv` (no `incident_members.csv`, no E3 stage) |
 | Stale outputs after failure | A failed E3/E4 build writes nothing, so older output files remain until the next successful run |
 | Dependency warning | Starlette warns that `httpx` is deprecated for its test client (`httpx2`) |
-| Not shared with the team | `feature/backend-api` exists only locally; teammates cannot see E3, E4 or the anomaly API yet |
+| Not shared with the team | `feature/backend-api` exists only locally; teammates cannot see E3, E4 or the anomaly and incident API yet |
+| Incident detail depends on the anomaly file | If `anomalies.csv` is invalid, `/api/incidents/{id}` returns 500 (it shares the anomaly loader); if missing, member anomaly fields are null |
 
 ## Next recommended tasks
 
-1. Commit `CLAUDE.md`, `PROJECT_STATUS.md` and `docs/DECISIONS.md`.
-2. Push `feature/backend-api` (with approval) so teammates can review and build on it.
+1. Push `feature/backend-api` (with approval) so teammates can review and build on it.
+2. Approve the frontend plan (21st.dev key, branch, stack, design direction), then build the frontend MVP:
+   overview, incidents queue and detail, anomalies, merchants and transactions (talks to the API only).
 3. Decide the explanation-engine question with the model and API teammates.
-4. Incident API (`/api/incidents`, `/api/incidents/{id}`), joining `incidents.csv` and `incident_priority.csv`.
-5. Frontend MVP: overview, merchants, transactions, anomalies, incidents (talks to the API only).
-6. Business pack B1–B4, then replace E3's stand-ins (impact order, roles) with a new decision entry.
-7. Update `docs/architecture.md`, get team agreement on the contracts, and open the PR to `main`.
+4. Business pack B1–B4, then replace E3's stand-ins (impact order, roles) with a new decision entry.
+5. Update `docs/architecture.md`, get team agreement on the contracts, and open the PR to `main`.
 
 ## Remaining MVP milestones (specification §9)
 
 | Deliverable | Status |
 |---|---|
-| D1 Working web platform | ⏳ backend and API done; incident API and frontend missing |
+| D1 Working web platform | ⏳ backend and full API (data, anomalies, incidents) done; frontend missing |
 | D2 AI engine | ✅ model, alternative tried, validation report (limitations above) |
 | D3 Source code and predictions | ✅ pipeline, README, `y_pred_anomalies.csv` (not yet on `main`) |
 | D4 Technical documentation | 🟡 contracts and decision log (28 entries, ≥ 8 required) current; architecture outdated |
