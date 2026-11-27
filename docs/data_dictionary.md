@@ -36,10 +36,10 @@ Same 14 columns in both files.
 | `merchant_id` | text | Merchant identifier (original). |
 | `transaction_date` | text | Original timestamp, `YYYY-MM-DD HH:MM:SS`. |
 | `date` | text | Calendar day of the transaction, `YYYY-MM-DD`. |
-| `amount` | decimal | Original amount. **Empty if missing in the original.** May be 0 or negative. |
+| `amount` | decimal | Transaction amount, **never negative**: a negative original amount is converted to its absolute value (D-030). **Empty if missing in the original.** May be 0. |
 | `amount_is_missing` | flag | 1 if the original amount was empty. |
 | `amount_is_zero` | flag | 1 if amount = 0. |
-| `amount_is_negative` | flag | 1 if amount < 0. |
+| `amount_is_negative` | flag | 1 if the **original** amount was < 0 (the `amount` value has been converted to positive). |
 | `payment_channel` | text | One of: `E-commerce (CIB / Edahabia)`, `TPE / POS Terminal`, `Mobile App`, `Contactless / NFC`, `Bank Transfer / Virement`, or `Unknown` (missing in the original). |
 | `payment_channel_was_missing` | flag | 1 if the channel was set to `Unknown`. |
 | `transaction_status` | text | Original status: `Accepted`, `Declined`, `Cancelled`, `Refunded`. |
@@ -108,8 +108,9 @@ transactions**. The test file has the same columns except the last two
 
 ### Amounts
 
-Computed on known amounts only (missing amounts are excluded). Negative and
-zero amounts are included.
+Computed on known amounts only (missing amounts are excluded). Zero amounts
+are included. Originally negative amounts are included **as positive values**
+(D-030), so no amount figure is negative.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -127,7 +128,7 @@ zero amounts are included.
 | `amount_known_count` | integer | Transactions with a known amount (the base of the amount figures). |
 | `missing_amount_count` | integer | Transactions with a missing amount. |
 | `zero_amount_count` | integer | Transactions with amount = 0. |
-| `negative_amount_count` | integer | Transactions with amount < 0. |
+| `negative_amount_count` | integer | Transactions whose **original** amount was < 0 (converted to positive in the amount figures). |
 | `missing_channel_count` | integer | Transactions whose channel was missing (`Unknown`). |
 | `duplicates_removed_count` | integer | Exact duplicate rows removed for this merchant-day. |
 

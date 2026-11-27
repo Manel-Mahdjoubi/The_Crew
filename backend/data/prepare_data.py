@@ -19,6 +19,8 @@ Run from the repository root:
 Design rules (see docs/data_cleaning_report.md and docs/decision_log.md):
 - Exact duplicate rows are removed; every other unusual row is kept and flagged.
 - Missing amounts are never imputed.
+- Negative amounts are converted to their absolute value (D-030);
+  amount_is_negative = 1 marks the rows whose original amount was negative.
 - masked_pan is only used here to count distinct cards, then dropped.
 - Historical features only use days strictly before the current day.
 """
@@ -161,10 +163,15 @@ def clean_transactions(df, category_lookup, split_name):
     timestamps = pd.to_datetime(out["transaction_date"], format=DATE_TIME_FORMAT)
     out.insert(out.columns.get_loc("transaction_date") + 1, "date", timestamps.dt.strftime(DATE_FORMAT))
 
-    # Rules 2-3: keep every amount as it is, add indicators.
+    # Rules 2-3: no amount is dropped or imputed; indicators are added.
+    # The flags describe the ORIGINAL amount, so they are set before rule 3b.
     out["amount_is_missing"] = out["amount"].isna().astype(int)
     out["amount_is_zero"] = (out["amount"] == 0).astype(int)
-    out["amount_is_negative"] = (out["amount"] < 0).astype(int)
+    out["amount_is_negative"] = (out["amount"] < 0).astype(int)   # original amount was negative
+
+    # Rule 3b (D-030): a negative amount becomes its absolute value. Only the
+    # monetary `amount` column is changed; missing stays missing, 0 stays 0.
+    out["amount"] = out["amount"].abs()
 
     # Rule 4: missing channel -> "Unknown", with a flag.
     out["payment_channel_was_missing"] = out["payment_channel"].isna().astype(int)
@@ -447,9 +454,11 @@ def main():
             "clean_rows": len(clean),
             "missing_amount_kept": int(clean["amount_is_missing"].sum()),
             "zero_amount_kept": int(clean["amount_is_zero"].sum()),
-            "negative_amount_kept": int(clean["amount_is_negative"].sum()),
+            "negative_amount_converted_to_positive": int(clean["amount_is_negative"].sum()),
             "negative_amount_by_status": clean.loc[clean["amount_is_negative"] == 1,
                                                    "transaction_status"].value_counts().to_dict(),
+            "negative_amount_original_sum": round(float(-clean.loc[clean["amount_is_negative"] == 1,
+                                                                   "amount"].sum()), 2),
             "missing_channel_set_unknown": int(clean["payment_channel_was_missing"].sum()),
             "missing_category": int(clean["merchant_category_was_missing"].sum()),
             "category_recovered": int(((clean["merchant_category_was_missing"] == 1)

@@ -26,6 +26,7 @@ Marks: **provisional** = a starting value, not validated or officially agreed.
 | Analysis unit is the merchant-day | D-001 |
 | `masked_pan` used only inside data preparation; raw data never committed | D-002, D-003 |
 | Exact-duplicate rule; unusual amounts kept and flagged; missing channel → `Unknown`, category recovered | D-005, D-006, D-007 |
+| Negative amounts converted to their absolute value; `amount_is_negative` marks the original sign | D-030 |
 | `rejection_rate` = Declined / all transactions | D-008 |
 | Complete calendar (zero-activity days kept); new merchants start at first transaction | D-009 |
 | Past-only historical features; history spans train → test | D-010 |

@@ -110,13 +110,15 @@ fill empty cells with 0 without thinking about what that means.
 |---|---|---|
 | Exact duplicate rows (153 train, 58 test) | Removed. These are the only rows deleted. | `duplicates_removed_count` per merchant-day |
 | Missing amount (44 train, 22 test) | **Kept.** Not filled in. | Transaction files: `amount` is empty and `amount_is_missing = 1`. Merchant-day: the payment counts in `transaction_count` but is left out of the amount figures. |
-| Zero or negative amount | **Kept as is.** Included in `total_amount`. | `amount_is_zero`, `amount_is_negative`, plus `zero_amount_count` and `negative_amount_count` |
+| Zero amount (32 train, 11 test) | **Kept as 0.** Included in `total_amount`. | `amount_is_zero`, `zero_amount_count` |
+| Negative amount (35 train, 8 test) | **Kept, converted to its absolute value** (D-030). Included in `total_amount` as a positive value. | `amount` is positive; `amount_is_negative = 1` marks the original sign; `negative_amount_count` per merchant-day |
 | Missing payment channel | Set to `Unknown`. | `payment_channel_was_missing = 1`, `channel_unknown_count` |
 | Missing merchant category | Recovered from the merchant's other rows (all 667 recovered). | `merchant_category_was_missing = 1` |
 
 Negative amounts are **not refunds**: every Refunded payment has a positive
-amount. Their meaning is unknown. If your indicator should exclude them,
-filter on `amount_is_negative` or use `negative_amount_count`.
+amount. Their meaning is unknown; converting them to positive is a team data
+rule. If your indicator should exclude them, filter on `amount_is_negative`
+or use `negative_amount_count`.
 
 ### Zero-activity days
 
@@ -241,7 +243,7 @@ category-level or network-level reference.
 
 ### 6. Amounts
 
-- Negative and zero amounts are included in `total_amount` and `accepted_amount`.
+- Negative amounts are converted to positive (D-030); they and zero amounts are included in `total_amount` and `accepted_amount`. No amount figure is negative.
 - The currency is not stated in the data.
 - The largest training amount is exactly 600,000.00. It was kept, but it is suspicious.
 
@@ -283,9 +285,10 @@ After the pipeline, from the repository root:
 python backend/data/quality_checks.py
 ```
 
-It runs 54 checks:
+It runs 66 checks:
 - originals unchanged
 - duplicates removed and none remaining
+- amounts equal the absolute original amounts, flags match, no negative amount left
 - no card numbers in any processed file
 - valid dates and unique keys
 - zero-activity days preserved
@@ -298,7 +301,7 @@ It runs 54 checks:
 Expected last line:
 
 ```text
-54/54 checks passed
+66/66 checks passed
 ```
 
 Each check prints `PASS` or `FAIL`, and the result is saved to

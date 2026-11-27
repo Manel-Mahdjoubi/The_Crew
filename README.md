@@ -48,7 +48,7 @@ This runs every stage in order:
 | Stage | Script | Writes | Status |
 |---|---|---|---|
 | 1. Data preparation | `backend/data/prepare_data.py` | `data/processed/` | ✅ available |
-| 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (54 checks) |
+| 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (66 checks) |
 | 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ available ([model evaluation](docs/model_evaluation.md)) |
 | 4. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
 | 5. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |

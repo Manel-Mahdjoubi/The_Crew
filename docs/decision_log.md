@@ -86,6 +86,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** keep all of them with `amount_is_missing/zero/negative` flags. Missing amounts are excluded from sums and averages but still count as transactions. Negative and zero amounts are included in totals.
 - **Evidence:** Specification §2.1 asks to document negative amounts and not discard information. Negatives are not refunds (all Refunded rows are positive), so their meaning is unknown and deleting or reinterpreting them would invent information. Imputing amounts would invent financial values.
 - **Would change if:** SATIM explains what negative amounts represent (e.g. reversals that should be netted).
+- **Superseded in part by D-030 (2026-11-27):** negative amounts are now converted to their absolute value; they are still kept and flagged.
 
 ## D-007 — Missing channel → `Unknown`; missing category → recovered
 
@@ -292,3 +293,13 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** `suggested_owner` is one of `Technical operations (channel / gateway)`, `Merchant support` or `Network monitoring analyst`, chosen by incident type, and documented as an **unconfirmed operational suggestion**, not a SATIM title. `suggested_action` is a fixed template per type filled with the incident's channel, merchants and dates; it proposes a first check, never a root cause. There is no automatic escalation.
 - **Evidence:** the project brief lists these roles as "potential roles to validate with the product owner"; B2 does not exist yet.
 - **Would change if:** the product owner confirms the real roles (B2) or existing procedures.
+
+## D-030 — Negative amounts converted to positive (absolute value)
+
+- **Recorded:** 2026-11-27 11:32 +01:00
+- **Problem:** 35 (train) and 8 (test) transactions have a negative `amount` (F-04). Under D-006 they were kept as negative and therefore *subtracted* from `total_amount` and `accepted_amount`.
+- **Options:** keep the sign (D-006); drop the rows; convert to the absolute value.
+- **Decision:** new team requirement: in `prepare_data.py`, a negative `amount` is replaced by its absolute value. Only the monetary `amount` column changes; missing amounts stay missing, zero stays zero, and no row is dropped. `amount_is_negative` keeps its name and now means "the **original** amount was negative", so the converted rows stay identifiable (`negative_amount_count` per merchant-day). Every merchant-day amount figure (`total_amount`, `accepted_amount`, average/median/min/max, `hist_mean_total_amount_28d`) uses the converted amounts. The raw files are unchanged. This supersedes the sign-handling part of D-006; the rest of D-006 (keep, flag, never impute) still applies.
+- **Evidence:** the requirement comes from the team. The data does not say what a negative amount represents: negatives are almost all `Accepted` and every `Refunded` row is already positive, so they are not refunds. Converting them is a data rule, not a finding about their meaning.
+- **Effect:** train `total_amount` +748,353.88 and test +271,323.12 (twice the absolute value of the negatives); 35 + 8 merchant-days change on the day itself and 550 + 279 change in `hist_mean_total_amount_28d`. Detection, E4 and E3 outputs must be regenerated to reflect it.
+- **Would change if:** SATIM explains what negative amounts represent (e.g. reversals that should be netted rather than added).

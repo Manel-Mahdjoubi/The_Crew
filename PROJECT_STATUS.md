@@ -41,7 +41,7 @@ Working tree: clean (this status update is committed on top of `dbb66ee`).
 
 | Area | What exists | Where |
 |---|---|---|
-| Data preparation | Cleaning, merchant-day calendar (zero-activity days kept), past-only features, 54 quality checks | `backend/data/`, `data/processed/`, D-001–D-011 |
+| Data preparation | Cleaning, merchant-day calendar (zero-activity days kept), past-only features, negative amounts converted to positive, 66 quality checks | `backend/data/`, `data/processed/`, D-001–D-011, D-030 |
 | Anomaly detection | Hybrid: statistical baseline S1–S4 + Isolation Forest S5, score 0–100, threshold 95, provisional criticality bands, explanations; validation report | `backend/detection/`, `docs/model_evaluation.md`, D-014–D-017 |
 | Submission file | `outputs/y_pred_anomalies.csv`, 711 template rows, verified before writing | `backend/detection/predict.py` |
 | Data API | `/api/health`, `/api/filters`, `/api/dashboard`, `/api/merchants`, `/api/merchants/{id}`, `/api/transactions` | `backend/api/`, D-018 |
