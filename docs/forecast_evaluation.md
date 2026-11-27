@@ -6,6 +6,9 @@ detector's output `outputs/anomalies.csv` available. They are saved in
 `outputs/forecast_backtest.csv` and `outputs/forecast_summary.json`, and
 shown in the product on the **Look ahead** page (`/forecast`).
 
+Refreshed after the negative-amount correction (D-030) and the detector's rerun:
+amounts changed, transaction counts did not, and the method in use is the same.
+
 ## 1. What is forecast
 
 For each merchant and for the network: the **expected normal** number of
@@ -39,7 +42,7 @@ merchant-days, plus the 35 holiday merchant-days modelled separately):
 |---|---|---|
 | Labelled anomaly (training only) | 31 | `train_merchant_day.csv` labels. Used to choose which days are normal, never as model inputs. |
 | Unusual count | 18 | Built-in filter: Poisson tail probability < 0.001 under the merchant's median weekday-adjusted level. It catches MER-7175 (25–29 Oct), MER-2729 (2–4 Nov) and MER-6434 (11–13 Nov) at or near 0, and the MER-7916 surge (26–29 Oct). |
-| Detector-flagged day | 0 in the method in use | `outputs/anomalies.csv` has 152 flagged days (113 train, 39 test). They were **tested** as extra exclusions and did not help (section 3.2), so the method in use does not add them. |
+| Detector-flagged day | 0 in the method in use | `outputs/anomalies.csv` has 150 flagged days (112 train, 38 test). They were **tested** as extra exclusions and did not help (section 3.2), so the method in use does not add them. |
 
 ## 3. Backtest
 
@@ -51,43 +54,43 @@ both models.
 
 **Fair comparison.** Every method is scored on the **same** days.
 *Normal* days are neither holidays nor anomalous. Anomalous means labelled,
-flagged by the detector, or caught by the robust filter (9,080
+flagged by the detector, or caught by the robust filter (9,087
 merchant-days). *After anomaly* = normal days of merchants that had an
 anomalous day in the 14 days up to the origin.
 
 **Selection rule (unchanged, fixed before the comparison):** the lowest
 merchant-level WAPE on normal days.
 
-### 3.1 Merchant level, normal days (9,080 merchant-days)
+### 3.1 Merchant level, normal days (9,087 merchant-days)
 
 | Method | MAE | WAPE | 80% coverage | 95% coverage |
 |---|---|---|---|---|
-| **Gamma-Poisson, all history, detector flags not used (in use)** | **2.87** | **22.4%** | **83.0%** | **96.6%** |
-| Gamma-Poisson, all history, detector flags used | 2.88 | 22.5% | 83.4% | 96.5% |
+| **Gamma-Poisson, all history, detector flags not used (in use)** | **2.88** | **22.4%** | **83.0%** | **96.6%** |
+| Gamma-Poisson, all history, detector flags used | 2.88 | 22.5% | 83.2% | 96.5% |
 | Gamma-Poisson, last 56 days | 2.88 | 22.5% | 83.3% | 96.4% |
-| Gamma-Poisson, last 28 days | 2.89 | 22.6% | 83.9% | 96.5% |
-| Gamma-Poisson, anomalous days not removed | 2.89 | 22.6% | 83.0% | 96.6% |
-| Gamma-Poisson, last 14 days | 2.95 | 23.1% | 84.1% | 96.4% |
-| **Gradient boosting (machine learning)** | 3.08 | 24.1% | 80.6% | 94.9% |
-| Baseline: mean of the last 4 same weekdays | 3.30 | 25.8% | — | — |
+| Gamma-Poisson, last 28 days | 2.90 | 22.6% | 83.9% | 96.4% |
+| Gamma-Poisson, anomalous days not removed | 2.90 | 22.6% | 82.9% | 96.5% |
+| Gamma-Poisson, last 14 days | 2.96 | 23.1% | 84.0% | 96.4% |
+| **Gradient boosting (machine learning)** | 3.10 | 24.2% | 80.3% | 94.8% |
+| Baseline: mean of the last 4 same weekdays | 3.31 | 25.8% | — | — |
 | Baseline: same weekday last week | 4.43 | 34.6% | — | — |
 
 Accuracy hardly degrades with horizon: WAPE goes from 22.2% on day 1 to
-22.6% on day 7, because the level is stable and the weekly shape does most
+22.7% on day 7, because the level is stable and the weekly shape does most
 of the work.
 
 ### 3.2 Does using the detector's flags help? No (decision D-035)
 
 | Subset | WAPE without flags (in use) | WAPE with flags |
 |---|---|---|
-| Normal days (9,080) | **22.4%** | 22.5% |
-| After an anomaly (1,559) | **21.1%** | 21.6% |
-| New merchant, < 14 days of history (25) | **23.9%** | 36.0% |
+| Normal days (9,087) | **22.4%** | 22.5% |
+| After an anomaly (1,535) | **21.1%** | 21.5% |
+| New merchant, < 14 days of history (25) | **23.9%** | 36.1% |
 | Network, normal days (273) | 4.3% | **4.2%** |
-| Network, 80% / 95% coverage | 78.0% / 90.1% | **79.5% / 90.5%** |
+| Network, 80% / 95% coverage | 78.0% / 90.1% | **82.0% / 90.5%** |
 
-- **Merchant level:** without the flags the forecast is better in 28 of 40 origins, by 0.07 WAPE points on average. That is consistent but small.
-- **Why:** the labels and the robust filter already remove the large outages and surges. The detector's 94 extra training flags are mostly moderate days, so removing them mostly removes valid data.
+- **Merchant level:** without the flags the forecast is better in 28 of 40 origins, by 0.05 WAPE points on average. That is consistent but small.
+- **Why:** the labels and the robust filter already remove the large outages and surges. The detector's 93 extra training flags are mostly moderate days, so removing them mostly removes valid data.
 - **New merchant:** the flags remove 2 of MER-6060's 11 days, which hurts the most.
 - **Network:** the flags help slightly.
 - **Decision:** the selection rule keeps the method without detector flags, and the flags stay tested and documented. If the detector is retrained, rerunning the forecast re-tests the choice automatically.
@@ -101,16 +104,16 @@ of the work.
 - **Holidays:** same treatment as the Gamma-Poisson model.
 - **Hyperparameters:** fixed and not tuned on the backtest.
 
-It beats both baselines (24.1% vs 25.8% and 34.6%) but **loses to the
+It beats both baselines (24.2% vs 25.8% and 34.6%) but **loses to the
 Gamma-Poisson model** on every subset:
 
 | Subset | Gamma-Poisson (in use) | Gradient boosting |
 |---|---|---|
-| Normal days | 22.4% | 24.1% |
-| After an anomaly | 21.1% | 23.4% |
+| Normal days | 22.4% | 24.2% |
+| After an anomaly | 21.1% | 23.5% |
 | Network, normal days | 4.3% | 4.8% |
 
-Its 80% intervals are also less calibrated (80.6% vs 83.0%). With about 13
+Its 80% intervals are also less calibrated (80.3% vs 83.0%). With about 13
 transactions per merchant per day, most day-to-day variation is Poisson
 noise that no feature can predict. The count model captures the parts that
 *are* predictable (level, weekly shape) with 1 parameter per merchant, so it
@@ -159,3 +162,4 @@ documented as the **rejected alternative**.
 5. **Forecast = normal activity.** It does not predict that an ongoing interruption will continue; that is signalled by `inactive_at_origin` instead.
 6. **Lunar holidays** are not in the calendar. This is safe until 31 Dec 2026, and later dates are flagged.
 7. **Small differences between the close candidates** (22.4%, 22.5%, 22.5%) are within noise. The selection rule picks one, but any of them would give nearly the same forecast.
+8. **Gradient boosting can differ slightly between machines.** Its scores move in the third decimal with the scikit-learn version (e.g. 24.19% vs 24.20%); the Gamma-Poisson results reproduce byte for byte.

@@ -1,6 +1,7 @@
 // Main user journeys against the REAL API. Expected values are fetched from the API in each test,
 // never hard-coded, so the tests follow the data when the pipeline is rerun.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { plainText } from "../../src/lib/format";
 import { API, resolvePath } from "./incidents";
 
 const CARD = /\b\d{4} \d{2}\*\* \*{4} \d{4}\b/;
@@ -108,8 +109,9 @@ test("anomaly explorer totals and filters match the API", async ({ page, request
   await expect(page.getByText(`${high.total} rows`)).toBeVisible();
 
   await page.goto(`/anomalies/${flagged.items[0].merchant_id}/${flagged.items[0].date}`);
-  // The page may split labelled parts out ("Suggested next step:" ...); the opening part is shown verbatim.
-  const opening = flagged.items[0].explanation.split(/ (?:Normal level|Suggested next step|Detection): /)[0];
+  // The page may split labelled parts out ("Suggested next step:" ...); the opening part is shown verbatim,
+  // except that check codes in it are replaced by the checks' names (plainText).
+  const opening = plainText(flagged.items[0].explanation).split(/ (?:Normal level|Suggested next step|Detection): /)[0];
   await expect(page.getByText(opening)).toBeVisible();
 });
 

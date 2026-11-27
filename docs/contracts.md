@@ -359,7 +359,7 @@ top incidents in the table below). They will follow the steps in
 | Endpoint | Returns |
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` and which data files are loaded |
-| `GET /api/filters` | Available merchants, categories, channels and the date range, to fill the UI filters |
+| `GET /api/filters` | Available merchants, categories, channels and the date range, to fill the UI filters. Also `holidays`: `[{"date": "YYYY-MM-DD", "name": text}]`, the public holidays inside the date range, from the forecast's cited calendar (`backend/forecast/holidays.py`, fixed-date holidays only) |
 | `GET /api/dashboard` | Network KPIs for the filtered period: transaction count, total and accepted amount, rejection rate, active anomalies, affected merchants. Also the daily network trend, channel and category breakdowns, and the top incidents. |
 | `GET /api/merchants` | One entry per merchant: `merchant_id`, `merchant_category`, transaction count, amount, rejection rate, latest anomaly score and status |
 | `GET /api/merchants/{merchant_id}` | Merchant summary plus its daily series (merchant-day indicators and historical references) and its anomaly history |
@@ -454,3 +454,4 @@ its evidence are in `forecast_summary.json` and
 | 1.5 | 2026-11-27 | §6 implemented: summary keys listed, detector use decided by the backtest. §5: the four `/api/forecast*` endpoints implemented with their response shapes. Awaiting team agreement. |
 | 1.4 | 2026-11-27 | New §4c: E3 output `incident_priority.csv` (18 columns: status, recovery, estimate, four components, priority, rank, owner, action, reasons). §4.5 now points to it: E3 columns are not added to `incidents.csv`. Awaiting team agreement. |
 | 1.5 | 2026-11-27 | §5: incident endpoints implemented (`/api/incidents`, `/api/incidents/{incident_id}`), serving the existing §4, §4b and §4c files unchanged. No output schema changed. |
+| 1.6 | 2026-11-27 | §5: `/api/filters` also returns `holidays` (date, name), the public holidays inside the date range from the forecast's cited calendar. Additive: no other field changed. Used by the overview's network pulse (D-038). |

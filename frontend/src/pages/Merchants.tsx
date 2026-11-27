@@ -81,7 +81,7 @@ export default function Merchants() {
                   {rows.map((m) => (
                     <tr key={m.merchant_id} className="hover:bg-ledger/60">
                       <td className="px-4 py-2.5">
-                        <Link to={`/merchants/${m.merchant_id}`} className="num font-medium text-ink hover:text-teal hover:underline">{m.merchant_id}</Link>
+                        <Link to={`/merchants/${m.merchant_id}`} className="num font-medium text-ink hover:text-brand-ink hover:underline">{m.merchant_id}</Link>
                         <span className="block text-xs text-muted">{m.merchant_category}{m.has_training_history ? "" : " · new merchant"}</span>
                       </td>
                       <td className="num py-2.5 pr-4 text-right">{count(m.transaction_count)}</td>

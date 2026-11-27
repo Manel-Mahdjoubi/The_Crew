@@ -63,6 +63,17 @@ def test_filter_options(client):
     assert body["periods"]["test"] == {"start_date": "2026-10-25", "end_date": "2026-11-13"}
 
 
+def test_filter_options_list_every_public_holiday_in_the_date_range(client):
+    """Holidays come from the forecast's cited calendar; expected values are computed from it, not typed in."""
+    from backend.forecast.holidays import holiday_name
+    body = get(client, "/api/filters")
+    first, last = body["date_range"]["start_date"], body["date_range"]["end_date"]
+    expected = [{"date": d.strftime("%Y-%m-%d"), "name": holiday_name(d)}
+                for d in pd.date_range(first, last, freq="D") if holiday_name(d)]
+    assert body["holidays"] == expected
+    assert all(first <= h["date"] <= last and h["name"] for h in body["holidays"])
+
+
 # --- numbers match the processed files ---------------------------------------------
 
 def test_dashboard_totals_match_merchant_day_files(client, merchant_day):

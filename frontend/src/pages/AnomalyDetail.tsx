@@ -2,7 +2,7 @@ import { ArrowLeft, ListChecks } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAnomaly, useIncidents } from "../api/hooks";
 import { CriticalityTag, ErrorState, Loading, Note, PageHeader, Panel, SharedTag, SplitTag, Stat, StatusChip } from "../components/ui";
-import { day, decimal, indicatorLabel, indicatorValue, signalLabel, signedPct, typeLabel } from "../lib/format";
+import { day, decimal, indicatorLabel, indicatorValue, plainText, signalLabel, signedPct, typeLabel } from "../lib/format";
 
 // The explanation text may carry labelled parts ("Normal level:", "Suggested next step:",
 // "Detection:"). They are split out for display only; the words are the API's own.
@@ -21,13 +21,13 @@ export function splitExplanation(text: string): Parts {
 }
 
 function Explanation({ text }: { text: string }) {
-  const p = splitExplanation(text);
+  const p = splitExplanation(plainText(text));
   return (
     <div className="space-y-3">
       <p className="text-[0.9375rem] leading-relaxed text-ink">{p.what}</p>
       {p.next && (
-        <div className="rounded-sm border-l-4 border-teal bg-ledger px-4 py-3" data-testid="next-step">
-          <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-teal">
+        <div className="rounded-sm border-l-4 border-brand bg-ledger px-4 py-3" data-testid="next-step">
+          <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-brand-ink">
             <ListChecks aria-hidden className="size-4" /> What to do next
           </p>
           <p className="mt-1 text-[0.9375rem] text-ink">{p.next}</p>
@@ -49,7 +49,7 @@ export default function AnomalyDetail() {
 
   return (
     <>
-      <Link to="/anomalies" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-teal hover:underline">
+      <Link to="/anomalies" className="mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-brand-ink hover:underline">
         <ArrowLeft aria-hidden className="size-4" /> Anomaly explorer
       </Link>
       {anomaly.isLoading ? <Loading rows={6} />
@@ -68,7 +68,7 @@ export default function AnomalyDetail() {
                   {a.explanation ? <Explanation text={a.explanation} />
                     : <p className="text-muted">No explanation: the model did not flag this day.</p>}
                   {a.contributing_factors && (
-                    <p className="mt-3 text-[0.8125rem] text-muted"><span className="font-medium text-ink">Contributing factors: </span>{a.contributing_factors}</p>
+                    <p className="mt-3 text-[0.8125rem] text-muted"><span className="font-medium text-ink">Contributing factors: </span>{plainText(a.contributing_factors)}</p>
                   )}
                   <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
                     <Stat label={indicatorLabel(a.indicator)} value={indicatorValue(a.indicator, a.observed_value)} sub="observed" />
@@ -81,10 +81,10 @@ export default function AnomalyDetail() {
                   <Panel title="Model classification">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[0.8125rem]">
                       <div><dt className="text-muted">Type</dt><dd className="mt-0.5 font-medium">{typeLabel(a.anomaly_type)}</dd></div>
-                      <div><dt className="text-muted">Signal</dt><dd className="mt-0.5 font-medium">{signalLabel(a.signal)}</dd></div>
+                      <div><dt className="text-muted">Found by</dt><dd className="mt-0.5 font-medium">{signalLabel(a.signal)}</dd></div>
                       <div><dt className="text-muted">Criticality</dt><dd className="mt-1"><CriticalityTag value={a.criticality} /></dd></div>
                     </dl>
-                    <p className="mt-3 text-xs text-muted">Criticality bands come from the score and are provisional until the business taxonomy (B1) is written.</p>
+                    <p className="mt-3 text-xs text-muted">Criticality bands come from the score. They are provisional until SATIM agrees its own severity levels.</p>
                   </Panel>
                   <Panel title="Incident">
                     {incidents.isLoading ? <Loading rows={2} />
@@ -99,7 +99,7 @@ export default function AnomalyDetail() {
                         </Link>
                       )) : <p className="text-[0.8125rem] text-muted">This merchant-day is not part of any incident.</p>}
                   </Panel>
-                  <Link to={`/merchants/${a.merchant_id}`} className="inline-block text-[0.8125rem] font-medium text-teal hover:underline">
+                  <Link to={`/merchants/${a.merchant_id}`} className="inline-block text-[0.8125rem] font-medium text-brand-ink hover:underline">
                     Open {a.merchant_id}
                   </Link>
                 </div>

@@ -1,8 +1,8 @@
-// "Next 7 days" panel on a merchant page (extension E1): the merchant's forecast after its recent activity.
+// "Next 7 days" panel on a merchant page: the merchant's forecast after its recent activity.
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { ApiError } from "../api/client";
-import { useForecast, useForecastMerchant, useMerchant } from "../api/hooks";
+import { useForecast, useForecastMerchant, useMerchant, usePeriods } from "../api/hooks";
 import { addDays, amount, count, day } from "../lib/format";
 import { range } from "../lib/forecast";
 import { AlertChip } from "./AlertChip";
@@ -15,8 +15,13 @@ export function MerchantForecast({ merchantId }: { merchantId: string }) {
   const overview = useForecast();
   const forecast = useForecastMerchant(merchantId);
   const origin = overview.data?.origin ?? undefined;
-  const history = useMerchant(merchantId, { start_date: origin ? addDays(origin, -(HISTORY_DAYS - 1)) : undefined, end_date: origin },
-    Boolean(origin));
+  // The recent history is asked for at once, ending on the dataset's last day (already loaded by every page),
+  // instead of waiting for the forecast's origin: both requests run side by side. Days after the origin, if
+  // the forecast is older than the data, are left out when drawing.
+  const { lastDay } = usePeriods();
+  const history = useMerchant(merchantId, { start_date: lastDay ? addDays(lastDay, -(HISTORY_DAYS - 1)) : undefined, end_date: lastDay },
+    Boolean(lastDay));
+  const recent = history.data && origin ? history.data.daily.filter((d) => d.date <= origin) : undefined;
   const { hash } = useLocation();
   const ready = Boolean(forecast.data && history.data);
 
@@ -28,7 +33,7 @@ export function MerchantForecast({ merchantId }: { merchantId: string }) {
   const notYet = !overview.data?.available || (forecast.error instanceof ApiError && forecast.error.status === 404);
   return (
     <Panel id="forecast" className="mb-5" title="Next 7 days (forecast)"
-      aside={<Link to="/forecast" className="text-teal hover:underline">All forecasts</Link>}>
+      aside={<Link to="/forecast" className="text-brand-ink hover:underline">All forecasts</Link>}>
       {overview.error ? <ErrorState error={overview.error} onRetry={overview.refetch} what="forecast" />
         : overview.isLoading ? <Loading rows={4} label="Loading the forecast" />
         : notYet ? <Empty title="No forecast for this merchant yet" />
@@ -50,8 +55,8 @@ export function MerchantForecast({ merchantId }: { merchantId: string }) {
                 {" "}if no operational anomaly happens.
               </p>
               {history.error ? <ErrorState error={history.error} onRetry={history.refetch} what="recent activity" />
-                : !history.data ? <Loading rows={3} label="Loading recent activity" />
-                : <ForecastChart origin={origin} height={200} data={forecastPoints(history.data.daily, f.days)}
+                : !recent ? <Loading rows={3} label="Loading recent activity" />
+                : <ForecastChart origin={origin} height={200} data={forecastPoints(recent, f.days)}
                     label={`${merchantId} transactions: last ${HISTORY_DAYS} days and the 7-day forecast`} />}
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left text-[0.8125rem]">

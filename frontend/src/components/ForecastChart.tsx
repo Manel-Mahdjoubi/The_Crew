@@ -61,14 +61,14 @@ export function ForecastChart({ data, origin, label, height = 240 }: {
             formatter={(value, name) => [show(value), LABELS[String(name)] ?? String(name)]}
             contentStyle={{ fontSize: 12, borderRadius: 2, borderColor: "var(--color-rule)" }}
           />
-          <Area type="linear" dataKey="band95" name="band95" stroke="none" fill="var(--color-teal)" fillOpacity={0.1}
+          <Area type="linear" dataKey="band95" name="band95" stroke="none" fill="var(--color-reference)" fillOpacity={0.1}
             isAnimationActive={false} connectNulls={false} />
-          <Area type="linear" dataKey="band80" name="band80" stroke="none" fill="var(--color-teal)" fillOpacity={0.2}
+          <Area type="linear" dataKey="band80" name="band80" stroke="none" fill="var(--color-reference)" fillOpacity={0.2}
             isAnimationActive={false} connectNulls={false} />
           <Line type="linear" dataKey="actual" name="actual" stroke="var(--color-ink)" strokeWidth={2}
             dot={{ r: 2, fill: "var(--color-ink)" }} isAnimationActive={false} connectNulls={false} />
-          <Line type="linear" dataKey="expected" name="expected" stroke="var(--color-teal)" strokeWidth={2}
-            strokeDasharray="5 3" dot={{ r: 2.5, fill: "var(--color-teal)" }} isAnimationActive={false} connectNulls={false} />
+          <Line type="linear" dataKey="expected" name="expected" stroke="var(--color-reference)" strokeWidth={2}
+            strokeDasharray="5 3" dot={{ r: 2.5, fill: "var(--color-reference)" }} isAnimationActive={false} connectNulls={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

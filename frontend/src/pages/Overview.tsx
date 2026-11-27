@@ -1,14 +1,18 @@
 import { Link } from "react-router";
 import { useAnomalies, useDashboard, useIncidents, usePeriods } from "../api/hooks";
 import type { Dashboard } from "../api/types";
-import { NetworkPulse } from "../components/NetworkPulse";
+import { NetworkPulse, type PulseMeasure } from "../components/NetworkPulse";
+import { ProblemTypes } from "../components/ProblemTypes";
 import { DataPeriodBadge } from "../components/Shell";
+import { Segmented, useUrlState } from "../components/controls";
 import { QueueItem } from "../components/incident";
 import { CriticalityTag, Empty, ErrorState, Loading, Note, PageHeader, Panel, ShareBar, Stat, isOpen } from "../components/ui";
 import { amount, count, dayRange, decimal, pct, signedPct, signedPoints, typeLabel, day } from "../lib/format";
 
 export default function Overview() {
-  const { test, train, isLoading: periodsLoading, error: periodsError, refetch } = usePeriods();
+  const { test, train, options, isLoading: periodsLoading, error: periodsError, refetch } = usePeriods();
+  const { get, set } = useUrlState();
+  const measure: PulseMeasure = get("pulse") === "rejection" ? "rejection" : "transactions";
   const all = useDashboard({}, Boolean(test));
   const evaluation = useDashboard({ start_date: test?.start_date, end_date: test?.end_date }, Boolean(test));
   const incidents = useIncidents({ split: "all", limit: 1000 });
@@ -29,10 +33,21 @@ export default function Overview() {
 
       <Panel id="pulse" title="Network pulse" className="mb-5"
         aside={train && test ? `${day(train.start_date)} – ${day(test.end_date)}, every day of the dataset` : undefined}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <Segmented label="What the network pulse shows" value={measure}
+            onChange={(v) => set({ pulse: v === "rejection" ? v : undefined }, false)}
+            options={[{ value: "transactions", label: "Transactions" }, { value: "rejection", label: "Rejection rate" }]} />
+          <p className="text-xs text-muted">
+            {measure === "rejection"
+              ? "Share of payments declined each day, across all merchants, against the previous 28 days."
+              : "Payments each day, across all merchants, against the average of the previous 28 days."}
+          </p>
+        </div>
         {periodsLoading || all.isLoading || incidents.isLoading ? <Loading rows={5} label="Loading the network pulse" />
           : all.error ? <ErrorState error={all.error} onRetry={all.refetch} what="network activity" />
           : all.data && test ? (
-            <NetworkPulse daily={all.data.daily} incidents={incidents.data?.items ?? []} test={test} />
+            <NetworkPulse daily={all.data.daily} incidents={incidents.data?.items ?? []} test={test}
+              measure={measure} holidays={options?.holidays ?? []} />
           ) : null}
         {incidents.error && <div className="mt-3"><ErrorState error={incidents.error} onRetry={incidents.refetch} what="incident data" /></div>}
       </Panel>
@@ -54,26 +69,34 @@ export default function Overview() {
                   {open.slice(0, 6).map((i) => <QueueItem key={i.incident_id} incident={i} />)}
                 </ol>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule-soft px-4 py-3 text-[0.8125rem]">
-                  <span className="text-muted">Ranked by E3 priority within the evaluation period. Weights are provisional.</span>
-                  <Link to="/incidents" className="font-medium text-teal hover:underline">Open the full queue</Link>
+                  <span className="text-muted">Most important first: size, urgency, strength of evidence and how clearly it points to where to look. Weights are provisional.</span>
+                  <Link to="/incidents" className="font-medium text-brand-ink hover:underline">Open the full queue</Link>
                 </div>
               </>
             )}
         </Panel>
 
-        <Panel id="kpis" title="Evaluation period at a glance"
-          aside={evaluation.data?.previous_period ? `Change vs ${dayRange(evaluation.data.previous_period.period.start_date, evaluation.data.previous_period.period.end_date)}` : undefined}>
-          {evaluation.isLoading ? <Loading rows={6} />
-            : evaluation.error ? <ErrorState error={evaluation.error} onRetry={evaluation.refetch} what="network indicators" />
-            : evaluation.data ? (
-              <Kpis data={evaluation.data} flagged={flagged.data?.total} open={incidents.data ? open.length : undefined} />
-            ) : null}
-        </Panel>
+        <div className="space-y-5">
+          <Panel id="kpis" title="Evaluation period at a glance"
+            aside={evaluation.data?.previous_period ? `Change vs ${dayRange(evaluation.data.previous_period.period.start_date, evaluation.data.previous_period.period.end_date)}` : undefined}>
+            {evaluation.isLoading ? <Loading rows={6} />
+              : evaluation.error ? <ErrorState error={evaluation.error} onRetry={evaluation.refetch} what="network indicators" />
+              : evaluation.data ? (
+                <Kpis data={evaluation.data} flagged={flagged.data?.total} open={incidents.data ? open.length : undefined} />
+              ) : null}
+          </Panel>
+
+          <Panel id="types" title="Types of problems" aside="Evaluation period, by incident">
+            {incidents.isLoading ? <Loading rows={5} label="Loading the incident types" />
+              : incidents.error ? <ErrorState error={incidents.error} onRetry={incidents.refetch} what="incident types" />
+              : <ProblemTypes incidents={testIncidents} />}
+          </Panel>
+        </div>
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <Panel id="critical" title="Recent critical anomalies" bodyClassName="p-0"
-          aside={<Link to="/anomalies?criticality=critical" className="text-teal hover:underline">All anomalies</Link>}>
+          aside={<Link to="/anomalies?criticality=critical" className="text-brand-ink hover:underline">All anomalies</Link>}>
           {critical.isLoading ? <div className="p-4"><Loading /></div>
             : critical.error ? <div className="p-4"><ErrorState error={critical.error} onRetry={critical.refetch} what="anomalies" /></div>
             : !critical.data?.items.length ? <div className="p-4"><Empty title="No critical anomalies in the evaluation period" /></div>

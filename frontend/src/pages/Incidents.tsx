@@ -6,7 +6,7 @@ import { DataPeriodBadge } from "../components/Shell";
 import { DateField, MerchantField, Pager, ResetButton, Segmented, Select, useUrlState } from "../components/controls";
 import { PriorityBreakdown, PriorityLegend, PriorityStack } from "../components/incident";
 import { Dates, Empty, ErrorState, Loading, Note, PageHeader, Panel, Provisional, SharedTag, SplitTag, StatusChip } from "../components/ui";
-import { decimal, typeLabel } from "../lib/format";
+import { decimal, plainText, typeLabel } from "../lib/format";
 
 const PAGE = 25;
 // incident_type values documented in docs/contracts.md §4.1.
@@ -37,7 +37,7 @@ export default function Incidents() {
   return (
     <>
       <PageHeader title="Incident queue"
-        lead="Incidents ranked by E3 priority within each period. Open the row to see why it is ranked there.">
+        lead="Every incident, most important first. Each period is ranked on its own. Open a row to see why it is ranked there.">
         <DataPeriodBadge className="text-right" />
       </PageHeader>
 
@@ -120,7 +120,7 @@ export default function Incidents() {
                             <div className="mt-1.5"><PriorityStack incident={i} /></div>
                           </td>
                           <td className="py-3 pr-4">
-                            <Link to={`/incidents/${i.incident_id}`} className="font-medium text-ink hover:text-teal hover:underline">
+                            <Link to={`/incidents/${i.incident_id}`} className="font-medium text-ink hover:text-brand-ink hover:underline">
                               {typeLabel(i.incident_type)}
                             </Link>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -145,9 +145,9 @@ export default function Incidents() {
                                   <PriorityBreakdown incident={i} />
                                 </div>
                                 <div className="space-y-2 text-[0.8125rem] leading-relaxed text-ink-soft">
-                                  <p><span className="font-medium text-ink">Status: </span>{i.status_reason}</p>
-                                  <p><span className="font-medium text-ink">First action: </span>{i.suggested_action}</p>
-                                  <Link to={`/incidents/${i.incident_id}`} className="inline-block font-medium text-teal hover:underline">
+                                  <p><span className="font-medium text-ink">Status: </span>{plainText(i.status_reason)}</p>
+                                  <p><span className="font-medium text-ink">First action: </span>{plainText(i.suggested_action)}</p>
+                                  <Link to={`/incidents/${i.incident_id}`} className="inline-block font-medium text-brand-ink hover:underline">
                                     Open {i.incident_id}
                                   </Link>
                                 </div>
