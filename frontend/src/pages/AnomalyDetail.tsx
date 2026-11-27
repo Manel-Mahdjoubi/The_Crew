@@ -1,8 +1,45 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ListChecks } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAnomaly, useIncidents } from "../api/hooks";
 import { CriticalityTag, ErrorState, Loading, Note, PageHeader, Panel, SharedTag, SplitTag, Stat, StatusChip } from "../components/ui";
 import { day, decimal, indicatorLabel, indicatorValue, signalLabel, signedPct, typeLabel } from "../lib/format";
+
+// The explanation text may carry labelled parts ("Normal level:", "Suggested next step:",
+// "Detection:"). They are split out for display only; the words are the API's own.
+// Text without these labels is shown unchanged as "what happened".
+const PARTS = [["normal", "Normal level:"], ["next", "Suggested next step:"], ["detection", "Detection:"]] as const;
+type Parts = { what: string; normal?: string; next?: string; detection?: string };
+
+export function splitExplanation(text: string): Parts {
+  const found = PARTS.map(([key, label]) => ({ key, label, at: text.indexOf(` ${label} `) }))
+    .filter((p) => p.at >= 0).sort((a, b) => a.at - b.at);
+  const parts: Parts = { what: (found.length ? text.slice(0, found[0].at) : text).trim() };
+  found.forEach((p, i) => {
+    parts[p.key] = text.slice(p.at + p.label.length + 2, i + 1 < found.length ? found[i + 1].at : undefined).trim();
+  });
+  return parts;
+}
+
+function Explanation({ text }: { text: string }) {
+  const p = splitExplanation(text);
+  return (
+    <div className="space-y-3">
+      <p className="text-[0.9375rem] leading-relaxed text-ink">{p.what}</p>
+      {p.next && (
+        <div className="rounded-sm border-l-4 border-teal bg-ledger px-4 py-3" data-testid="next-step">
+          <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-teal">
+            <ListChecks aria-hidden className="size-4" /> What to do next
+          </p>
+          <p className="mt-1 text-[0.9375rem] text-ink">{p.next}</p>
+        </div>
+      )}
+      {p.normal && (
+        <p className="text-[0.8125rem] text-muted"><span className="font-medium text-ink">How the usual level in this explanation is calculated: </span>{p.normal}</p>
+      )}
+      {p.detection && <p className="text-[0.8125rem] text-muted"><span className="font-medium text-ink">Detection: </span>{p.detection}</p>}
+    </div>
+  );
+}
 
 export default function AnomalyDetail() {
   const { merchantId = "", date = "" } = useParams();
@@ -28,14 +65,14 @@ export default function AnomalyDetail() {
                 </span>} />
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <Panel title="Explanation">
-                  {a.explanation ? <p className="text-[0.9375rem] leading-relaxed text-ink">{a.explanation}</p>
+                  {a.explanation ? <Explanation text={a.explanation} />
                     : <p className="text-muted">No explanation: the model did not flag this day.</p>}
                   {a.contributing_factors && (
                     <p className="mt-3 text-[0.8125rem] text-muted"><span className="font-medium text-ink">Contributing factors: </span>{a.contributing_factors}</p>
                   )}
                   <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
                     <Stat label={indicatorLabel(a.indicator)} value={indicatorValue(a.indicator, a.observed_value)} sub="observed" />
-                    <Stat label="Reference" value={indicatorValue(a.indicator, a.reference_value)} sub={a.reference_method ?? "n/a"} />
+                    <Stat label="Model reference" value={indicatorValue(a.indicator, a.reference_value)} sub={a.reference_method ?? "n/a"} />
                     <Stat label="Deviation" value={signedPct(a.deviation_pct, 0)} />
                     <Stat label="Model score" value={decimal(a.anomaly_score, 1)} sub="0–100, not a probability" />
                   </dl>

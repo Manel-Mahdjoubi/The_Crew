@@ -108,7 +108,9 @@ test("anomaly explorer totals and filters match the API", async ({ page, request
   await expect(page.getByText(`${high.total} rows`)).toBeVisible();
 
   await page.goto(`/anomalies/${flagged.items[0].merchant_id}/${flagged.items[0].date}`);
-  await expect(page.getByText(flagged.items[0].explanation)).toBeVisible();
+  // The page may split labelled parts out ("Suggested next step:" ...); the opening part is shown verbatim.
+  const opening = flagged.items[0].explanation.split(/ (?:Normal level|Suggested next step|Detection): /)[0];
+  await expect(page.getByText(opening)).toBeVisible();
 });
 
 test("merchants list, search and detail tabs use real data without card fields", async ({ page, request }) => {
