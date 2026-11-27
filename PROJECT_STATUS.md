@@ -102,7 +102,12 @@ Not changed this session: the detection model and its outputs, data preparation,
 
 ## In progress
 
-**Uncommitted on `feature/forecast-integration` (2026-11-27), awaiting the user's review on localhost** (D-038):
+**On `feature/forecast-integration` (2026-11-27)** — the SATIM look below is pushed (`185f1a0`, `87ab9a3`,
+`03ca043`, D-039). Merged after it, awaiting the user's review on localhost: manel's
+`feature/email-notification` (notification centre and incident email alerts, D-038), adapted to the SATIM look:
+the bell sits in a white top bar (desktop) and the white header (mobile); her components use the SATIM tokens
+(the teal ones no longer exist); one favicon (SATIM); email texts go through the same plain-language filter as the
+pages (`backend/alerts/content.py`, `plain_text()`); the guide describes Notifications and the email alert.
 
 - SATIM look: the team-supplied logo in the menu and as the browser icon, SATIM red for identity and actions,
   neutral charts with teal kept only for the normal level, a white menu.

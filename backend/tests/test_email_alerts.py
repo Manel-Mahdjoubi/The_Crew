@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.alerts import auto  # noqa: E402
 from backend.alerts.config import ConfigError, config_status, load_config, mask  # noqa: E402
-from backend.alerts.content import build_alert, incident_identity  # noqa: E402
+from backend.alerts.content import build_alert, incident_identity, plain_text  # noqa: E402
 from backend.alerts.resend import Delivery, DeliveryError, send_email  # noqa: E402
 from backend.alerts.template import EVALUATION_WARNING, render  # noqa: E402
 from backend.api.main import create_app  # noqa: E402
@@ -475,3 +475,23 @@ def test_a_second_concurrent_run_is_refused(data, tmp_path):
 def test_automatic_stage_is_off_by_default_and_exits_zero(capsys):
     assert auto.main() == 0
     assert "skipped" in capsys.readouterr().out
+
+# --- plain language: no check codes in emails, as on the dashboard (D-039) ---------------------
+
+CODE = re.compile(r"\b(E[1-4]|B[1-4]|S[1-5]|R[1-4])\b|D-0\d\d")
+
+
+def test_plain_text_drops_bracketed_check_codes_and_names_the_others():
+    assert plain_text("an abnormal rise in rejected transactions (S3). Further investigation") == \
+        "an abnormal rise in rejected transactions. Further investigation"
+    assert plain_text("no single required signal (S1-S4) crossed") == "no single required signal crossed"
+    assert plain_text("the feature behind the S5 detection") == "the feature behind the overall-pattern detection"
+    assert plain_text("MER-1741 on 2026-11-05: 30% declined") == "MER-1741 on 2026-11-05: 30% declined"
+
+
+def test_no_email_shows_an_internal_code(data):
+    tables, anomalies = data
+    for _, row in tables.incidents.iterrows():
+        subject, html, text_body = render(build_alert(row, tables.members, anomalies), "http://localhost:5173")
+        shown = subject + " " + re.sub(r"<[^>]+>", " ", html) + " " + text_body
+        assert CODE.search(shown) is None, (row["incident_id"], CODE.search(shown).group(0))

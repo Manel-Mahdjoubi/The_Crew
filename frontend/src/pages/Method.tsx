@@ -1,6 +1,6 @@
 // "How it works": a guide for controllers. What each page gives, how the numbers are made, the words used,
 // and the limits. Plain language only: internal codes (check codes, stage and decision numbers) never appear.
-import { Activity, BookOpen, Radar, Store, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Activity, Bell, BookOpen, Radar, Store, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { AlertChip } from "../components/AlertChip";
@@ -49,6 +49,7 @@ const PAGES: { to: string; name: string; icon: LucideIcon; use: string; points: 
       "One row per incident. The arrow at the start of a row shows why it is ranked there and the first action to take.",
       <>Filter by status, type, merchant or dates. The <span className="font-medium text-ink">Possible shared</span> tab lists problems that hit several merchants on the same day.</>,
       "An incident's page shows what was detected, a timeline, the flagged days, the suggested first step, its status and its estimated size.",
+      "From an incident's page you can preview and send an email alert to the administrators set up on the server (critical and high incidents only; atypical patterns are not emailed).",
     ],
   },
   {
@@ -75,6 +76,15 @@ const PAGES: { to: string; name: string; icon: LucideIcon; use: string; points: 
       "Expected payments and value for the whole network, day by day, with likely ranges.",
       "Merchants to watch: one that has gone silent, an expected drop, or too little history to be sure.",
       "Every merchant's 7-day expectation, and how accurate the forecast has been on past days.",
+    ],
+  },
+  {
+    to: "/notifications", name: "Notifications", icon: Bell,
+    use: "go through the evaluation period's incidents one by one and keep track of what you have read.",
+    points: [
+      "The bell at the top shows how many are unread; open it for the latest, or open the full history.",
+      "Each notification is an incident replayed from the data, with its severity and status: nothing arrives in real time.",
+      "What you mark as read is remembered in this browser only.",
     ],
   },
   {

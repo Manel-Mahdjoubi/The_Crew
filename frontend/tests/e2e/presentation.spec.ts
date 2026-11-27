@@ -91,7 +91,7 @@ test("the guide explains every page of the menu, including Look ahead", async ({
 });
 
 const ROUTES = ["/", "/incidents", "/incidents/:shared", "/incidents/:active", "/anomalies", "/anomalies/MER-7175/2026-10-25",
-  "/merchants", "/merchants/MER-7175", "/forecast", "/method"];
+  "/merchants", "/merchants/MER-7175", "/forecast", "/notifications", "/method"];
 // Internal codes: pipeline stages (E1–E4), business items (B1–B4), check codes (S1–S5), rules (R1–R4), decisions (D-0xx).
 const CODE = /\b(E[1-4]|B[1-4]|S[1-5]|R[1-4])\b|D-0\d\d/;
 

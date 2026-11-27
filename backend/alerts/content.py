@@ -11,6 +11,7 @@ No card data exists in these files, and none is added here.
 """
 
 import math
+import re
 from dataclasses import dataclass
 
 import pandas as pd
@@ -57,10 +58,23 @@ class IncidentAlert:
     ineligible_reason: str | None
 
 
+# The detector's check codes, by the names the dashboard uses (frontend/src/lib/format.ts, plainText).
+CHECK_NAMES = {"S1": "activity-drop", "S2": "surge", "S3": "rejection", "S4": "no-activity", "S5": "overall-pattern"}
+_CODE_IN_BRACKETS = re.compile(r"\s*\(S[1-5](?:\s*[-–]\s*S[1-5])?(?:\s*[,;]\s*S[1-5](?:\s*[-–]\s*S[1-5])?)*\)")
+_CODE = re.compile(r"\bS([1-5])\b")
+
+
+def plain_text(s: str) -> str:
+    """Texts written by the pipeline name the checks by code ("... rejected transactions (S3)"). As on the
+    dashboard, a code in brackets is dropped (the words before it already say what it is) and any other code
+    becomes the check's name. Nothing else in the text changes."""
+    return _CODE.sub(lambda m: CHECK_NAMES[f"S{m.group(1)}"], _CODE_IN_BRACKETS.sub("", s))
+
+
 def _text(v) -> str | None:
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return None
-    s = str(v).strip()
+    s = plain_text(str(v).strip())
     return s or None
 
 
