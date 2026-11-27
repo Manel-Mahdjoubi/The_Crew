@@ -194,3 +194,56 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** the API loads `data/processed/` into memory once and computes every indicator on request from the clean transactions, using the merchant-day calendar to keep zero-activity days. There is no database. Model outputs are **not** connected in v1: each will be added as its own loader, schema and router module, so teams never edit the same files.
 - **Evidence:** about 33k transactions load in under a second and filter in milliseconds. The API is read-only, so a database would add setup steps for evaluators without any benefit. Computing from transactions makes every filter, channel included, behave the same everywhere. Tests confirm the totals equal the merchant-day files exactly.
 - **Would change if:** operators need to save state while the app runs (e.g. acknowledging an incident). Then add SQLite for that state only, never for pipeline data.
+
+> Numbering note: D-019 is used on the unmerged `feature/explanations` branch, so the E4 entries below start at D-020 to avoid a duplicate number when that branch is integrated.
+
+## D-020 — E4 incident correlation: a separate stage over model detections only
+
+- **Recorded:** 2026-11-27 05:23 +01:00
+- **Problem:** How should cross-merchant correlation (extension E4) get its inputs and fit into the pipeline without depending on the training labels or changing the detector?
+- **Options:** group the training labels' episodes; group inside the detector; a separate stage reading the detector's output plus processed data.
+- **Decision:** a separate stage, `backend/incidents/build_incidents.py` (pipeline stage 4). Only rows of `outputs/anomalies.csv` with `is_anomaly = 1` can become incident members. Supporting evidence comes from `data/processed/` only: merchant-day category, history and 28-day baselines, and, for channel evidence, the clean transactions (`payment_channel`, `transaction_status`). The training labels are never read at runtime: only the needed columns of `train_merchant_day.csv` are loaded and `clean_train_labels.csv` is never opened. Card data is refused. Every input and output is validated first; on any failure nothing is written.
+- **Evidence:** channel-level rejection is not in the merchant-day files, while the clean transactions give it exactly (e.g. 2026-11-05: E-commerce 63 of 148 declined, other channels 1–5%). A test runs E4 on a processed folder without any label file or label column and gets byte-identical output.
+- **Would change if:** the detector exports channel-level evidence itself, or E4 is asked to find incidents the detector does not flag.
+
+## D-021 — E4 grouping rules R1–R4, applied in a fixed order
+
+- **Recorded:** 2026-11-27 05:23 +01:00
+- **Problem:** When are model-flagged merchant-days one incident, and when must they stay separate? Daily data cannot show same-moment timing, and several merchants deviating on the same day happens on ordinary days.
+- **Options:** group every anomaly sharing a date; cluster on scores; require a shared dimension whose aggregate is itself unusual.
+- **Decision:** S1–S4 rows are seeds; S5 never starts a shared incident. Signal families: volume loss {S1, S4}, surge {S2}, rejection {S3}; only one family is ever linked. Rules in order, each flagged row joining at most one incident:
+  - **R1 shared channel rejection** (per day): ≥ 3 S3 seeds with declines on one channel, ≥ 50% of their declines on it, and that channel's rejection rate across all merchants at z ≥ 4 against its previous 28 days; never the `Unknown` channel.
+  - **R2 shared category activity loss** (per day): ≥ 3 S1/S4 seeds in one category, category volume ≥ 30% below the sum of its merchants' 28-day baselines, and ≥ 15 points worse than the network (a network-wide dip is not grouped).
+  - R1 and R2 merge consecutive days of the same channel or category.
+  - **R3 single-merchant episodes:** remaining seeds of one merchant, same family, consecutive days only; a normal day is never bridged.
+  - **R4 S5 rows:** see D-023.
+  - Never grouped: rows sharing only a date, different families, surges (no shared surge rule), S5-only clusters, rows across the train/test boundary.
+- **Evidence:** on ordinary days 3–6 merchants drop ≥ 50% together (e.g. 2026-09-22, 2026-10-07), so date alone is not evidence. Over 300 channel-days, only two reach z ≥ 4: 2026-11-05 (z = 26.0, 9 S3 seeds, 27 of their 31 declines on E-commerce) and 2026-10-21 (z = 4.0, one S3 seed). Result: 1 shared incident in test, 0 in train, and the 7 labelled training episodes stay in separate incidents (checked in tests only, never at runtime).
+- **Would change if:** confirmed incident records or product-owner criteria for "one incident" become available, or the detector starts flagging category-wide drops.
+
+## D-022 — E4 thresholds are provisional and configurable
+
+- **Recorded:** 2026-11-27 05:23 +01:00
+- **Problem:** R1–R4 need numeric thresholds, but there is no confirmed list of shared incidents to calibrate them on.
+- **Options:** fixed constants in the code; thresholds tuned on the test period; named, configurable values chosen from the training period only.
+- **Decision:** all thresholds are fields of `CorrelationConfig` in `backend/incidents/correlation.py`, documented as **provisional**: `channel_z_min = 4.0`, `min_shared_merchants = 3`, `min_channel_decline_share = 0.50`, `category_loss_min = 0.30`, `category_vs_network_margin = 0.15`, `min_history_days = 7`, `excluded_channels = ("Unknown",)`. Channel references use the previous 28 calendar days and need ≥ 14 days with transactions (`evidence.py`). No merchant ID or date appears in any rule.
+- **Evidence:** chosen by inspecting the training period only: the highest training channel-day z-score was 4.0, coming from a single merchant's labelled episode, which the 3-merchant minimum keeps separate. Tests show each threshold can be changed through the configuration.
+- **Would change if:** the team or the product owner sets operational criteria, or more labelled multi-merchant episodes allow a real calibration.
+
+## D-023 — Seed and supporting members; S5 handling; seed-based score
+
+- **Recorded:** 2026-11-27 05:23 +01:00
+- **Problem:** S5 (Isolation Forest) rows have no single indicator, and 81 of the 83 S5 flags in training fall in the first week, when merchants have almost no history. How should they enter incidents without creating false groups?
+- **Options:** treat S5 like other signals; drop S5 entirely; let S5 support, but never start, groupings.
+- **Decision:** S5 rows with fewer than 7 days of history are excluded. Otherwise an S5 row joins the same merchant's R3 episode as `role = supporting` when it falls on the day before or after that episode's seed days (no chaining through attached days, never into a shared incident); otherwise it forms a `MERCHANT_ATYPICAL` incident, consecutive S5 days of one merchant together, with `role = seed`. `max_anomaly_score` is the highest **seed** score, so a supporting row never sets it; it is not an incident confidence. For S5 seeds, `reference_method` reports how the displayed reference was obtained (`merchant_28d_history` when it equals the merchant-day's `hist_mean_count_28d`, else `s5_display_metric_reference`), because the detector's own value names the detection method.
+- **Evidence:** 82 short-history S5 rows are excluded (81 train, 1 test); 2 S5 rows support MER-8657's surge (INC-023); all 6 S5-only incidents' displayed references equal the merchants' 28-day means exactly.
+- **Would change if:** the detector exports the source of S5 references or a per-feature attribution for S5.
+
+## D-024 — E4 output contract: two files, deterministic IDs, explicit evidence semantics
+
+- **Recorded:** 2026-11-27 05:23 +01:00
+- **Problem:** E3, the API and the frontend need incident data whose fields cannot be misread (score vs confidence, members vs merchants showing the pattern, which reference was used).
+- **Options:** one wide file with member lists only; one file plus a members link table, with explicit scope and method columns.
+- **Decision:** `outputs/incidents.csv` (23 columns, docs/contracts.md §4) and `outputs/incident_members.csv` (6 columns, §4b). IDs `INC-001…` form one gap-free sequence over train and test, sorted by start date, shared first, type, merchants; the same inputs give the same IDs. Members are model-flagged rows only; `affected_merchants_on_channel` counts merchants with at least one decline on the channel and is context, not membership. `evidence_scope` (`channel_network`, `category`, `merchant`) and `reference_method` state what the evidence describes and how its reference was obtained. Shared incidents are worded as "possible shared incidents" with a daily-data, no-root-cause caveat. Priority, status, action and owner are left to E3 (§4.5).
+- **Evidence:** the builder's output checks enforce the schema, integer columns, gap-free IDs, unique membership, no train/test mixing, seed-based scores and scope/method consistency; rebuilding gives byte-identical files.
+- **Would change if:** the API or E3 needs additional fields, or the team agrees a different incident granularity.
