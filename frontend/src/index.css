@@ -1,0 +1,94 @@
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/400-italic.css";
+@import "tailwindcss";
+
+/* Design tokens: a payment-network operations desk in SATIM's colours.
+   Brand red is for identity and actions; status colours are reserved for status;
+   teal has one job only: the "normal level" (reference / expected) in charts. */
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+
+  --color-ink: #1c2532;
+  --color-ink-soft: #3a4556;
+  --color-muted: #566173;      /* 6.0:1 on white */
+  --color-faint: #8a94a3;      /* decorative / disabled only */
+  --color-ledger: #f3f5f8;
+  --color-panel: #ffffff;
+  --color-rule: #d8dee6;
+  --color-rule-soft: #e8ecf1;
+
+  /* SATIM red, sampled from the logo. */
+  --color-brand: #e0201c;      /* fills: logo, selected menu item, badges; white text on it 4.8:1 */
+  --color-brand-ink: #c41c18;  /* the same red, darker, for text links: 6.0:1 on white, 5.5:1 on the page */
+  --color-brand-soft: #fdeceb; /* tint behind the selected menu item and selected text */
+
+  --color-reference: #0e6b68;  /* charts only: the normal level a value is compared with */
+  --color-reference-soft: #e3f0ef;
+  --color-active: #b42318;
+  --color-active-soft: #fbe9e7;
+  --color-recovering: #b5600c;
+  --color-recovering-soft: #fbefe2;
+  --color-resolved: #2f7d4f;
+  --color-resolved-soft: #e6f2ea;
+  --color-shared: #3f4fa0;
+  --color-shared-soft: #e9ebf6;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-ledger);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  /* Every number in the product is tabular, so columns of figures line up. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  ::selection {
+    background: var(--color-brand-soft);
+  }
+}
+
+/* The Network Pulse draws once on load; nothing else animates by itself. */
+@keyframes pulse-draw {
+  from { stroke-dashoffset: var(--path-length, 2000); }
+  to { stroke-dashoffset: 0; }
+}
+.pulse-reference {
+  stroke-dasharray: var(--path-length, 2000);
+  animation: pulse-draw 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+@keyframes bars-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.pulse-bars {
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: bars-rise 0.7s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

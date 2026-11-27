@@ -1,1 +1,141 @@
-# The_Crew
+# SATIM Payment Anomaly Intelligence — The Crew
+
+TechnoCraft 2026 · ENSIA × SATIM. An integrated platform that monitors
+merchants' electronic-payment activity, detects **operational anomalies**
+(drops, surges, rejection increases, interruptions, atypical behaviour),
+explains them with computed evidence, and groups them into prioritised
+incidents.
+
+> This is an operational monitoring tool. It is **not** fraud detection, and
+> the word "fraud" is never used in the product.
+
+- Project brief: [docs/reference/project_brief.md](docs/reference/project_brief.md)
+- Official specification: [docs/reference/SATIM_Hackathon_Specification_Claude_Optimized.md](docs/reference/SATIM_Hackathon_Specification_Claude_Optimized.md)
+- Architecture: [docs/architecture.md](docs/architecture.md) · Shared contracts: [docs/contracts.md](docs/contracts.md)
+
+---
+
+## 1. Requirements
+
+- Python 3.13 (tested with 3.13.9)
+- Node.js 18+ for the frontend (once it exists)
+- The four official CSV files from the organizers
+
+## 2. Setup
+
+```bash
+# from the repository root
+pip install -r backend/requirements.txt
+```
+
+Place the official files in `data/` (they are git-ignored and never committed):
+
+```text
+data/X_train_transactions.csv
+data/y_train_labels.csv
+data/X_test_transactions.csv
+data/y_pred_template.csv
+```
+
+## 3. Run the pipeline
+
+```bash
+python backend/pipeline.py
+```
+
+This runs every stage in order:
+
+| Stage | Script | Writes | Status |
+|---|---|---|---|
+| 1. Data preparation | `backend/data/prepare_data.py` | `data/processed/` | ✅ available |
+| 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (66 checks) |
+| 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ statistical detector, D-039 ([how it decides](backend/detection/README.md), [model evaluation](docs/model_evaluation.md)) |
+| 4. Activity forecast (E1) | `backend/forecast/forecast.py` | `outputs/forecasts.csv`, `outputs/forecast_network.csv`, `outputs/forecast_backtest.csv`, `outputs/forecast_summary.json` | ✅ available |
+| 5. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
+| 6. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
+| 7. Email alerts (optional) | `backend/alerts/auto.py` | emails only; nothing in `outputs/` | Off unless `ALERT_AUTO_SEND=true`; first run sends nothing ([email alerts](backend/alerts/README.md)) |
+
+The pipeline stops at the first failing stage. Stages that don't exist yet
+are skipped with a message; they never produce placeholder results.
+
+Stage 1 needs the four official raw CSVs (section 2); until they are placed
+in `data/`, run the detection stage directly against the already-committed
+`data/processed/` files instead:
+
+```bash
+python backend/detection/predict.py    # writes outputs/anomalies.csv, outputs/y_pred_anomalies.csv
+python backend/detection/evaluate.py   # V1 baseline vs production detector, writes docs/model_evaluation.md
+python backend/incidents/build_incidents.py   # writes outputs/incidents.csv, outputs/incident_members.csv
+python backend/incidents/build_priorities.py  # writes outputs/incident_priority.csv
+```
+
+## 4. Run the tests
+
+```bash
+pytest backend/tests
+```
+
+## 5. Start the backend API
+
+Run it **from the repository root** (from another folder it fails with
+`No module named 'backend'`), and keep this terminal open while you use the frontend:
+
+```bash
+uvicorn backend.api.main:app --reload --reload-dir backend
+```
+
+`--reload-dir backend` restarts the API when backend code changes without scanning
+`frontend/node_modules`. The API listens on `http://127.0.0.1:8000`.
+
+Email alerts (optional): copy `.env.example` to `.env`, fill in the Resend settings, and add
+`--env-file .env` to the command above. Without them everything else works and the incident page
+explains what is missing. See [backend/alerts/README.md](backend/alerts/README.md).
+
+Then open http://127.0.0.1:8000/docs to try every endpoint. The API serves
+the cleaned data (dashboard, merchants, transactions, filters), the
+anomaly detector's predictions (`/api/anomalies`) and the incident queue
+with E3 priorities (`/api/incidents`), and the 7-day activity forecast of
+E1 (`/api/forecast`). See [backend/api/README.md](backend/api/README.md).
+
+## 6. Start the frontend
+
+In a **second** terminal, with the API from section 5 still running:
+
+```bash
+cd frontend
+npm install        # first time only
+npm run dev        # http://localhost:5173
+```
+
+The frontend reads the API address from `VITE_API_BASE_URL` (default
+`http://127.0.0.1:8000`; see `frontend/.env.example`). If the API is not running, every page
+shows a banner with the command above and reloads by itself once the API answers. Details and
+end-to-end tests: [frontend/README.md](frontend/README.md).
+
+---
+
+## Repository map
+
+| Folder | Owner | What goes there |
+|---|---|---|
+| `data/` | Data prep | Raw official CSVs (git-ignored) and `processed/` (shared, committed) |
+| `outputs/` | Generated | Detection and incident results, including the submission file |
+| `backend/data/` | Data prep | Cleaning pipeline and quality checks |
+| `backend/detection/` | AI team | Anomaly detection, scoring, explanations, predictions |
+| `backend/forecast/` | Innovation team (E1) | 7-day activity forecast with intervals, backtest and alerts |
+| `backend/incidents/` | Innovation team | Cross-merchant grouping, prioritisation, recovery status |
+| `backend/api/` | Backend team | FastAPI application (reads files, serves JSON) |
+| `backend/tests/` | Everyone | pytest tests, one file per module |
+| `frontend/` | Frontend team | React dashboard (talks to the API only) |
+| `docs/` | Everyone | Architecture, contracts, data docs, decision log, reference documents |
+| `business/` | Innovation / product | B1–B4 business deliverables |
+
+## Team rules
+
+1. **Never expose `masked_pan`.** It exists only inside `backend/data/prepare_data.py`. Use `unique_cards` for card counts.
+2. **Never commit the raw CSVs** (`data/*.csv`).
+3. **Never use the word "fraud".** Use operational wording: activity drop, rejection increase, interruption, unusual surge, possible shared incident.
+4. **No hand-edited or hard-coded results.** Every metric, prediction and explanation is computed by the pipeline.
+5. **Work on a feature branch** (`feature/<module>`) and merge to `main` through a pull request.
+6. **Record real decisions** in [docs/decision_log.md](docs/decision_log.md).
+7. **Contract changes** (CSV columns, API fields) go through a PR that updates [docs/contracts.md](docs/contracts.md).

@@ -1,0 +1,463 @@
+# Shared Contracts — Version 1
+
+> **Status: PROPOSED, awaiting team agreement.**
+>
+> Only two parts of this document are **FIXED**:
+> - §1, the existing data-preparation files, already in use and documented in [data_dictionary.md](data_dictionary.md).
+> - §3, the official prediction file, defined by the organizers' template and specification.
+>
+> Everything marked **PROPOSED** is a starting point for the AI, backend,
+> frontend and innovation teams to agree on. Change it through a pull
+> request that updates this file. Once agreed, mark the section **AGREED**
+> and record the decision in [decision_log.md](decision_log.md).
+
+General conventions (proposed for all new files and responses):
+- `merchant_id` is text (`MER-1000`); `date` is text (`YYYY-MM-DD`). These are the join keys everywhere.
+- An empty CSV cell / JSON `null` means *undefined or unknown*, never 0.
+- **No `masked_pan` or card number** in any file or response.
+- **No "fraud" wording** in any value, label or explanation.
+
+---
+
+## 1. Data-preparation files — FIXED
+
+Produced by `backend/data/prepare_data.py` in `data/processed/`. The
+schemas are documented column by column in
+[data_dictionary.md](data_dictionary.md) and are **not changed** by this
+contract.
+
+| File | Key | Rows |
+|---|---|---|
+| `clean_train_transactions.csv`, `clean_test_transactions.csv` | `transaction_id` | 24,429 / 8,732 |
+| `clean_train_labels.csv` | `merchant_id`, `date` | 1,890 |
+| `clean_test_template.csv` | `merchant_id`, `date` | 711 |
+| `train_merchant_day.csv`, `test_merchant_day.csv` | `merchant_id`, `date` | 1,890 / 711 |
+
+---
+
+## 2. `outputs/anomalies.csv` — PROPOSED
+
+**Owner:** AI team (`backend/detection/predict.py`).
+**Read by:** innovation team, backend.
+
+One row per scored merchant-day (train and test), so the dashboard can show
+history as well as the test period. Its purpose is to carry what
+specification §2.3–2.4 requires for every anomaly: a score, a criticality,
+the affected indicator, the observed value vs the reference, the
+contributing factors and a plain-language explanation.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `merchant_id` | text | Merchant. |
+| `date` | text | Day. |
+| `split` | text | `train` or `test`. |
+| `anomaly_score` | decimal | Continuous score. Higher = more unusual. Not a probability unless calibrated. |
+| `is_anomaly` | 0/1 | Final decision after the threshold. |
+| `criticality` | text | Severity level. The exact levels come from B1 (e.g. `low` / `medium` / `high` / `critical`). Currently `none`/`low`/`medium`/`high`/`critical` from the score (D-017); every flagged row is `high` or `critical`, and a row that cannot be flagged (fewer than 7 days of own history) is `none` (D-039). |
+| `signal` | text | Main required signal: `S1` drop, `S2` surge, `S3` rejection increase, `S4` interruption, `S5` atypical vs own history. Empty when `is_anomaly = 0`. The current detector (D-039) emits S1–S4 only; S5 stays a valid value (its Isolation Forest is informational). |
+| `anomaly_type` | text | Taxonomy type from B1. Current values: `DROP_VOLUME`, `ATYPICAL_SURGE`, `SPIKE_AMOUNT`, `SPIKE_DECLINED`, `INTERRUPTION`, `NORMAL` (unflagged); `ATYPICAL_PATTERN` (S5) remains valid but is not emitted by the current detector. |
+| `indicator` | text | Main affected indicator, as a merchant-day column name (e.g. `transaction_count`, `rejection_rate`). |
+| `observed_value` | decimal | That indicator's value on the day. |
+| `reference_value` | decimal | The normal reference it is compared with. |
+| `reference_method` | text | How the reference was computed. Current values (empty when `is_anomaly = 0`): `merchant_own_28d_median` (count; suffixed `_weekday_adjusted`, `_holiday_adjusted` or `_weekday_holiday_adjusted` when those factors apply), `merchant_own_28d_median_of_median_amount` (amount), `merchant_own_28d_declined_share` (declines). |
+| `deviation_pct` | decimal | `100 × (observed − reference) / reference`. Empty if the reference is 0 or missing. |
+| `contributing_factors` | text | Short list separated by `; ` (e.g. `e-commerce declines 42%; volume −60%`). |
+| `explanation` | text | Plain-language explanation following B4. Uses computed values only, with uncertainty wording. |
+
+## 3. `outputs/y_pred_anomalies.csv` — FIXED (official submission)
+
+Derived from the official template (`data/y_pred_template.csv`) and
+specification §8. **No other columns are required.**
+
+| Column | Type | Rule |
+|---|---|---|
+| `merchant_id` | text | Copied from the template. |
+| `date` | text | Copied from the template (`YYYY-MM-DD`). |
+| `is_anomaly` | 0/1 | Binary decision. No empty values. |
+| `anomaly_score` | decimal | Continuous, numeric. No empty values. |
+
+Rules from the specification:
+- **Exactly the template's rows:** 711 merchant-date keys, with no missing, extra or duplicate keys. Keep the template's column order. Keeping its row order is recommended.
+- **Generated by code** from `X_test_transactions.csv` (through `data/processed/test_merchant_day.csv`). Never edit by hand, and never hard-code test dates, merchants or answers (that is disqualifying).
+- The evaluators rerun the pipeline, so it must reproduce this file exactly.
+- Document how `anomaly_score` is calculated. Don't call it a probability unless it is calibrated.
+- Before submitting, verify automatically: row count, missing, extra and duplicate keys, empty values, and that every score is numeric.
+
+`is_anomaly` and `anomaly_score` should equal the `split = test` rows of
+`outputs/anomalies.csv`, so the dashboard and the submission never disagree.
+
+## 4. `outputs/incidents.csv` — E4 IMPLEMENTED, awaiting team agreement
+
+**Owner:** innovation team (`backend/incidents/build_incidents.py`, pipeline stage 4).
+**Read by:** backend, and E3 when it is built.
+**Rules and evidence:** `backend/incidents/correlation.py`, `evidence.py`; decisions D-020 to D-024.
+
+One row per incident: either a **possible shared incident** (several
+model-flagged merchants linked by shared evidence) or a **single-merchant
+incident** (one merchant's run of flagged days). These are correlations in
+daily data, never confirmed root causes.
+
+### 4.1 Columns produced now (E4), in this order
+
+| # | Column | Type | Meaning |
+|---|---|---|---|
+| 1 | `incident_id` | text | `INC-001`, `INC-002`, … (at least 3 digits). One gap-free sequence across train and test, in row order. Rows are sorted by `start_date`, then shared before single-merchant, then `incident_type`, then `merchant_ids`. The same inputs always give the same IDs; IDs can change when the detector output changes. |
+| 2 | `scope` | text | `shared` or `merchant`. |
+| 3 | `incident_type` | text | Shared: `CHANNEL_REJECTION` (rule R1), `CATEGORY_ACTIVITY_LOSS` (R2). Single-merchant: `MERCHANT_INTERRUPTION` (all seeds S4), `MERCHANT_ACTIVITY_DROP` (S1, or S1 with S4), `MERCHANT_REJECTION` (S3), `MERCHANT_SURGE` (S2) — rule R3; `MERCHANT_ATYPICAL` (S5 only) — rule R4. |
+| 4 | `split` | text | `train` or `test`, the split of all its members. An incident never mixes the two: incidents are cut at the boundary. `train` incidents are built from the detector's in-sample training-period predictions; `test` is the evaluation period. |
+| 5 | `start_date` | text `YYYY-MM-DD` | First member date. |
+| 6 | `end_date` | text `YYYY-MM-DD` | Last member date. |
+| 7 | `days` | integer | Inclusive calendar span, `end_date − start_date + 1`. Equal to the number of distinct member dates, because a normal day is never bridged. Includes attached S5 supporting days. |
+| 8 | `merchant_count` | integer | Distinct member merchants (model-flagged only). Always 1 for `scope = merchant`; at least `min_shared_merchants` (3) for `shared`. |
+| 9 | `merchant_ids` | text | Member merchants, sorted, separated by `; `. |
+| 10 | `channels` | text | Shared channel incidents: the channel. Single-merchant rejection incidents: the channel holding at least `min_channel_decline_share` (50%) of that merchant's declines over its seed days. Empty otherwise (interruptions, drops, surges, S5, category incidents). |
+| 11 | `categories` | text | Members' categories, sorted, separated by `; `. |
+| 12 | `signals` | text | Members' signals, sorted, separated by `; ` (e.g. `S2; S5`). |
+| 13 | `anomaly_count` | integer | Number of member rows (merchant-days), seed and supporting. |
+| 14 | `max_anomaly_score` | decimal 0–100 | Highest model `anomaly_score` among **seed** members only; a supporting S5 row never sets it. It is the detector's strongest score in the incident, **not** a confidence that the incident is real, and it often saturates at 100. |
+| 15 | `evidence_scope` | text | What columns 16–20 describe: `channel_network` (R1), `category` (R2) or `merchant` (R3, R4). See 4.2. |
+| 16 | `evidence_indicator` | text | Name of the evidence indicator: `channel_rejection_rate`, `category_transaction_count`, or the detector's `indicator` of the highest-scoring seed row (e.g. `transaction_count`, `total_amount`, `rejection_rate`). |
+| 17 | `evidence_observed` | decimal | Observed value of that indicator (see 4.2). Units follow the indicator; rates are fractions (0.4257 = 42.57%). Rounded to 6 decimals. |
+| 18 | `evidence_reference` | decimal or empty | The normal reference it is compared with (see 4.2). Empty when no reference exists. Rounded to 6 decimals. |
+| 19 | `reference_method` | text | How `evidence_reference` was obtained (see 4.2). Never `multivariate_isolation_forest`, which names a detection method, not a reference. |
+| 20 | `evidence_zscore` | decimal or empty | `channel_network` only: z-score of the peak day's channel rejection rate against the channel's previous 28 days. Empty for every other scope. |
+| 21 | `affected_merchants_on_channel` | integer | `channel_network` only: number of distinct merchants with **at least one declined transaction on that channel** on the incident date(s), flagged or not. It does **not** mean they were all flagged by the model, nor that they are proven to be affected by the same incident: on a normal day a few merchants have a decline on any channel. `0` for every other scope. |
+| 22 | `low_history` | 0/1 | `1` if any member (seed or supporting) had fewer than `min_history_days` (7) days of history on its date. |
+| 23 | `grouping_reason` | text | Plain-language evidence generated from computed values. Shared incidents start with "Possible shared incident" and state that the data is daily and does not establish a root cause. Single-merchant incidents state the number of seed days, attached S5 supporting days, the calendar span, the highest-scoring seed day with its value and reference, actual decline counts for a dominant channel (e.g. "2 of 3 declined payments (67%)"), and a limited-history caveat when `low_history = 1`. |
+
+### 4.2 Evidence by `evidence_scope`
+
+| `evidence_scope` | `evidence_observed` | `evidence_reference` | `reference_method` |
+|---|---|---|---|
+| `channel_network` | The channel's rejection rate (Declined / all) across **all merchants** on the peak day, i.e. the merged day with the highest z-score | The channel's pooled rejection rate over the previous 28 calendar days (day itself excluded; needs ≥ 14 days with transactions) | `channel_previous_28_days` |
+| `category` | The category's transactions on the peak day (largest loss) | Sum of the category merchants' `hist_mean_count_28d` (past days only); merchants without a baseline are left out of both sides | `sum_of_merchant_28d_baselines` |
+| `merchant` | `observed_value` of the highest-scoring **seed** row in `anomalies.csv` (earliest date on ties) | That row's `reference_value` | S1–S4 seed: that row's `reference_method` as written by the detector (currently the §2 values, e.g. `merchant_own_28d_median_weekday_adjusted`; the V1 detector wrote e.g. `merchant_28d_history`, `merchant_expanding_history`, `category_fallback`, `hist_rejection_rate_28d`, `hist_mean_total_amount_28d`). S5 seed: see below |
+
+**S5-only (`MERCHANT_ATYPICAL`) incidents.** The current detector (D-039) raises
+no S5 alert, so these incidents do not occur in the current outputs; E4 still
+handles them as follows for any detector that does (e.g. the V1 baseline). S5 is detected by a
+multivariate comparison (Isolation Forest). The detector still displays one
+representative metric (`transaction_count`) with a reference value; that
+metric is **not necessarily the feature responsible for the S5 detection**.
+The detector labels these rows `multivariate_isolation_forest` and does not
+export the source of the displayed reference, so E4 reports:
+- `merchant_28d_history` when the displayed `transaction_count` reference
+  equals that merchant-day's own `hist_mean_count_28d` (to 4 decimals);
+- `s5_display_metric_reference` otherwise: the value is the detector's
+  display reference and its exact source cannot be established from the
+  exported data.
+
+### 4.3 Model score, evidence and membership are different things
+
+- **`anomaly_score`** (in `anomalies.csv` and `incident_members.csv`) is the
+  detector's score for one merchant-day. `max_anomaly_score` is the highest
+  seed score. Neither is a probability or an incident confidence.
+- **Evidence** (columns 15–21) is computed by E4 from the processed data to
+  justify a grouping: for shared incidents it describes the channel or
+  category as a whole, not the members' own values.
+- **Membership** (§4b) lists which model-flagged merchant-days form the
+  incident. Merchants counted in `affected_merchants_on_channel` are not
+  members unless the model flagged them.
+
+### 4.4 Rules that apply to the whole file
+
+- Built only from rows with `is_anomaly = 1`. S1–S4 rows are **seeds** and
+  can start incidents. **S5 can never start a shared incident**; an S5 row can
+  support a single-merchant episode or form a `MERCHANT_ATYPICAL` incident.
+- S5 rows with fewer than 7 days of history are excluded from every
+  incident (counted only in the builder's summary).
+- **The training labels are never read by E4 at runtime** (not
+  `clean_train_labels.csv`, not the label columns of `train_merchant_day.csv`).
+  No card data is read or written.
+- The data is **daily**: an incident shows events on the same day, not at
+  the same moment, and never establishes a root cause.
+- Thresholds are **provisional** (D-022): chosen by inspecting the training
+  period only and not validated against confirmed incidents.
+- If any input or result check fails, the builder exits with an error and
+  writes **neither** file (older files are left as they were).
+
+### 4.5 E3 columns — moved to a separate file
+
+The E3 columns (status, priority, components, action, owner) are **not**
+added to `incidents.csv`. They are produced in
+`outputs/incident_priority.csv` (§4c, decision D-025), joined on
+`incident_id`, so E4's two files stay exactly as E4 writes them.
+
+## 4b. `outputs/incident_members.csv` — E4 IMPLEMENTED, awaiting team agreement
+
+**Owner:** innovation team (`backend/incidents/build_incidents.py`).
+One row per member merchant-day. Every model-flagged merchant-day appears **at
+most once** (in at most one incident); every incident has at least one seed.
+
+| # | Column | Type | Meaning |
+|---|---|---|---|
+| 1 | `incident_id` | text | The incident in `incidents.csv`. |
+| 2 | `merchant_id` | text | Member merchant (model-flagged). |
+| 3 | `date` | text `YYYY-MM-DD` | Member day. |
+| 4 | `signal` | text | The detector's signal for that merchant-day: `S1`–`S5`. |
+| 5 | `anomaly_score` | decimal 0–100 | The detector's score for that merchant-day, copied from `anomalies.csv`. |
+| 6 | `role` | text | `seed`: a row that defines the incident (S1–S4 rows, and the S5 rows of a `MERCHANT_ATYPICAL` incident). `supporting`: an S5 row attached to the same merchant's S1–S4 episode because it falls on the day before or after that episode's seed days; supporting rows never set `max_anomaly_score` and never appear in shared incidents. |
+
+Rows are sorted by `incident_id`, `date`, `merchant_id`.
+
+## 4c. `outputs/incident_priority.csv` — E3 IMPLEMENTED, awaiting team agreement
+
+**Owner:** innovation team (`backend/incidents/build_priorities.py`, pipeline stage 5).
+**Read by:** backend (later), frontend through the API (later).
+**Rules:** `backend/incidents/prioritization.py`; decisions D-025 to D-029.
+
+One row per incident of `incidents.csv`, joined on `incident_id`. It answers
+"what first": a status, four component scores, a weighted priority, a strict
+rank within the split, a suggested role and first action, and the reasons.
+Every value is computed from E4's files, the model's daily flags and the
+processed data. **All weights, bases and thresholds are provisional**
+(D-026 to D-028): starting values chosen for this hackathon, not official
+SATIM rules, and not validated against confirmed incidents.
+
+| # | Column | Type | Meaning |
+|---|---|---|---|
+| 1 | `incident_id` | text | The incident in `incidents.csv` (exactly one row each). |
+| 2 | `split` | text | `train` or `test`, copied from `incidents.csv`. Ranking and status are computed per split. |
+| 3 | `status` | text | `detected`, `active`, `recovering` or `resolved` as of `status_as_of` (see 4c.1). |
+| 4 | `status_as_of` | text `YYYY-MM-DD` | The last date of the incident's split (train: last training day; test: last test day). Taken from the data, never hard-coded. Later data is never used. |
+| 5 | `status_reason` | text | Why that status, with the dates and values checked. |
+| 6 | `recovery_indicator` | text | What the recovery check compares: `transaction_count`, `total_amount`, `rejection_rate`, `channel_rejection_rate`, `member_transaction_count` or `model_flag` (see 4c.1). |
+| 7 | `frozen_reference` | decimal or empty | The reference that indicator is compared with, **frozen at the incident's start date** (past days only, so the incident cannot lower its own baseline). Empty when none exists or for `model_flag`. |
+| 8 | `estimated_affected_transactions` | decimal or empty | Approximate number of transactions involved (see 4c.2). **Not a financial loss and not a customer count.** Empty when it cannot be estimated. |
+| 9 | `estimate_basis` | text | How column 8 was computed (see 4c.2). |
+| 10 | `impact` | decimal 0–100 | See 4c.3. |
+| 11 | `urgency` | decimal 0–100 | See 4c.3. |
+| 12 | `confidence` | decimal 0–100 | Strength of the incident's evidence (see 4c.3). **Never derived from the model's `anomaly_score`.** |
+| 13 | `actionability` | decimal 0–100 | How far the evidence narrows where to look (see 4c.3). |
+| 14 | `priority_score` | decimal 0–100 | `0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 × actionability`, rounded to 2 decimals. |
+| 15 | `priority_rank` | integer | Strict rank 1, 2, 3, … within the split (1 = handle first). Ties: higher urgency, then higher impact, then `incident_id`. |
+| 16 | `suggested_owner` | text | A descriptive role, an **unconfirmed operational suggestion**, not a SATIM job title (see 4c.4). |
+| 17 | `suggested_action` | text | First investigation step, filled with the incident's own channel, merchants and dates. |
+| 18 | `priority_reason` | text | Plain-language explanation of the rank: the four components with their computed inputs and the weights. |
+
+### 4c.1 Status and recovery
+
+`status_as_of` is the split's last date. An incident whose last member day is
+that date is `detected` (it also started that day) or `active`. Otherwise
+each later day of the same split, up to `status_as_of`, is checked against
+the reference frozen at the incident's start:
+
+| Incident type | `recovery_indicator` | A day is normal again when |
+|---|---|---|
+| `MERCHANT_INTERRUPTION`, `MERCHANT_ACTIVITY_DROP` | `transaction_count` | count ≥ 80% of the frozen 28-day mean |
+| `MERCHANT_REJECTION` | `rejection_rate` | rate ≤ frozen 28-day rate + 5 points (a day without transactions is not normal) |
+| `MERCHANT_SURGE` | `transaction_count`, or `total_amount` for amount surges | value ≤ 150% of the frozen 28-day mean |
+| `MERCHANT_ATYPICAL` | `model_flag` | the model does not flag the merchant that day |
+| `CHANNEL_REJECTION` | `channel_rejection_rate` | the channel's z-score against the **frozen** pre-incident rate is below 2 |
+| `CATEGORY_ACTIVITY_LOSS` | `member_transaction_count` | members' total ≥ 80% of their summed frozen means |
+
+- `resolved`: two consecutive normal days.
+- `recovering`: at least one normal day, but not yet two in a row; **or**
+  the frozen reference is missing (e.g. a new merchant), in which case the
+  reason says that recovery cannot be verified.
+- `active` (incident already ended): no day since the incident is back to
+  normal, even if the model no longer flags it.
+- For volume incidents, the absence of a model flag alone is **never**
+  treated as recovery: the counts must be back.
+
+### 4c.2 Estimated affected transactions
+
+Approximate transaction counts over the incident's seed days, against the
+frozen reference:
+
+| `estimate_basis` | Incident types | Calculation |
+|---|---|---|
+| `volume_shortfall` | interruption, drop | Σ max(0, frozen mean − count) |
+| `excess_declines` | merchant rejection | Σ max(0, declined − count × frozen rate) |
+| `channel_excess_declines` | channel rejection | Σ over the incident days of max(0, channel declines − channel transactions × frozen channel rate), using all merchants on the channel once (no double counting of members) |
+| `category_volume_shortfall` | category activity loss | Σ max(0, members' summed frozen means − members' total count) |
+| `excess_transactions` | surge | Σ max(0, count − frozen mean) (an amount surge can show few extra transactions) |
+| `absolute_deviation` | atypical (S5) | Σ |count − frozen mean| |
+| `not_estimable_no_reference` | any | no frozen reference: column 8 is empty |
+
+### 4c.3 Components (0–100, provisional)
+
+| Component | Calculation |
+|---|---|
+| `impact` | Type base + scale + breadth, capped at 100. Base (a **temporary stand-in until B1 exists**, not an official impact matrix): rejection and interruption 50, activity drop 40, surge 25, atypical 10. Scale: up to 30 points, `30 × min(1, estimate / 100)`. Breadth: up to 20 points, `20 × min(1, (merchants − 1) / 9)`, where merchants is the larger of `merchant_count` and `affected_merchants_on_channel`. |
+| `urgency` | From the status only: `detected` and `active` 100, `recovering` 60, `resolved` 20. Open incidents therefore normally rank first. |
+| `confidence` | `40 + 40 × evidence strength`, plus 5 per extra seed day (up to 15); S5-only incidents are capped at 40; `low_history` subtracts 20; clamped to 0–100. Evidence strength: channel incidents `min(1, z / 20)`; others `min(1, |observed − reference| / reference)` from `incidents.csv`, 0 if no reference. The model's `anomaly_score` is not used. |
+| `actionability` | By type: channel rejection 90, interruption 85, merchant rejection 85 with a named channel (70 without), activity drop 70, category loss 60, surge 50, atypical 30; `low_history` subtracts 15. |
+
+### 4c.4 Suggested owners (unconfirmed roles)
+
+`Technical operations (channel / gateway)` for channel rejection;
+`Merchant support` for single-merchant interruptions, drops and rejections;
+`Network monitoring analyst` for category losses, surges and atypical
+incidents. These are descriptive roles from the project brief, to be
+confirmed with the product owner (B2). There is no automatic escalation.
+
+---
+
+## 5. API — PROPOSED
+
+**Owner:** backend team (`backend/api/`).
+**Used by:** frontend.
+
+- Base URL in development: `http://localhost:8000`.
+- All routes are `GET`, return JSON, and are read-only.
+
+### Common filters (query parameters)
+
+Required by specification §2.1:
+
+| Parameter | Example | Applies to |
+|---|---|---|
+| `merchant_id` | `MER-1000` | all list endpoints |
+| `start_date`, `end_date` | `2026-10-25` | all list endpoints (inclusive) |
+| `category` | `Food & Dining` | all list endpoints |
+| `channel` | `Mobile App` | transactions; merchant-day channel breakdowns |
+
+### Endpoints
+
+**Implemented:**
+- Data endpoints: `/api/health`, `/api/filters`, `/api/dashboard`,
+  `/api/merchants`, `/api/merchants/{merchant_id}` and `/api/transactions`.
+  Response fields: `backend/api/schemas.py`.
+- Anomaly endpoints: `GET /api/anomalies` and
+  `GET /api/anomalies/{merchant_id}/{date}`, which serve the model
+  predictions of `outputs/anomalies.csv` (never the training labels).
+  Response fields: `backend/api/schemas_anomalies.py`. Parameters and
+  behaviour (defaults `split=test`, `is_anomaly=1`; missing file → empty list
+  or 404; invalid file → 500) are described in `backend/api/README.md`.
+  An `anomaly_type` filter accepts any value present in the file plus the known
+  taxonomy types (`NORMAL`, `DROP_VOLUME`, `ATYPICAL_SURGE`, `SPIKE_AMOUNT`,
+  `SPIKE_DECLINED`, `INTERRUPTION`, `ATYPICAL_PATTERN`); a known type with no
+  rows returns 200 and an empty page, any other value 400 (D-039).
+- Incident endpoints: `GET /api/incidents` and `GET /api/incidents/{incident_id}`.
+  Each item is one row of `incidents.csv` (§4) joined with its row of
+  `incident_priority.csv` (§4c) on `incident_id`, with the exact column names
+  of both files (no renamed or derived fields). The detail adds `members`:
+  the rows of `incident_members.csv` (§4b), each with the model's row from
+  `anomalies.csv` for that merchant-day (`merchant_category`, `is_anomaly`,
+  `criticality`, `anomaly_type`, `indicator`, `observed_value`,
+  `reference_value`, `reference_method`, `deviation_pct`,
+  `contributing_factors`, `explanation`; `null` if `anomalies.csv` is
+  missing). Lists return `{items, total, limit, offset, note}`; the detail
+  also carries `note`. Response fields: `backend/api/schemas_incidents.py`.
+  - Query parameters of the list: `split` (`test` default, `train`, `all`),
+    `status`, `scope`, `incident_type`, `min_priority` (0–100), `merchant_id`
+    (incidents that include it), `start_date` / `end_date` (incidents
+    overlapping the period), `sort_by` (`priority_rank` default,
+    `priority_score`, `start_date`), `order` (`asc` default), `limit`
+    (≤ 1000), `offset`. Ties sort test before train, then by `incident_id`.
+  - Errors: 400 for an invalid parameter; 404 for an unknown `incident_id`
+    (or when no incident file exists yet); 500 when the incident files are
+    incomplete or invalid, never an empty result.
+  - Meaning: `priority_score` / `priority_rank` are E3's operational priority
+    within a split, **not** the model's anomaly `criticality`. A `shared`
+    incident is a possible correlation in daily data, **not** a confirmed
+    cause. `estimated_affected_transactions` is an estimate, not a financial
+    loss. Statuses describe `status_as_of`, the last date of the split.
+
+Every implemented endpoint can be tried at http://localhost:8000/docs.
+
+**Not connected yet:** the forecast, and the anomaly-related fields of the
+data endpoints (active anomalies, latest anomaly score, anomaly history and
+top incidents in the table below). They will follow the steps in
+`backend/api/README.md`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/health` | `{"status": "ok"}` and which data files are loaded |
+| `GET /api/filters` | Available merchants, categories, channels and the date range, to fill the UI filters. Also `holidays`: `[{"date": "YYYY-MM-DD", "name": text}]`, the public holidays inside the date range, from the forecast's cited calendar (`backend/forecast/holidays.py`, fixed-date holidays only) |
+| `GET /api/dashboard` | Network KPIs for the filtered period: transaction count, total and accepted amount, rejection rate, active anomalies, affected merchants. Also the daily network trend, channel and category breakdowns, and the top incidents. |
+| `GET /api/merchants` | One entry per merchant: `merchant_id`, `merchant_category`, transaction count, amount, rejection rate, latest anomaly score and status |
+| `GET /api/merchants/{merchant_id}` | Merchant summary plus its daily series (merchant-day indicators and historical references) and its anomaly history |
+| `GET /api/transactions` | Paged transaction list (`limit`, default 100; `offset`): `transaction_id`, `transaction_date`, `amount`, `payment_channel`, `transaction_status`, `merchant_category`. **No card data.** |
+| `GET /api/anomalies` | Rows of `outputs/anomalies.csv` (filterable by `split`, `is_anomaly`, `criticality`, `signal`) |
+| `GET /api/anomalies/{merchant_id}/{date}` | One anomaly with its full evidence and explanation |
+| `GET /api/incidents` | Rows of `outputs/incidents.csv` joined with `outputs/incident_priority.csv` on `incident_id`, ordered by `priority_rank` |
+| `GET /api/incidents/{incident_id}` | One incident with its members and each member's anomaly row |
+| `GET /api/forecast` | E1, implemented: `available`, `origin`, `horizon_days`, `method`, `network` (rows of `outputs/forecast_network.csv`), `model` (from `outputs/forecast_summary.json`), `merchants_with_alerts`, `alert_counts`, `note` |
+| `GET /api/forecast/merchants` | E1, implemented: one entry per merchant: `merchant_id`, `merchant_category`, `history_days`, `normal_days`, `expected_transactions_7d`, `expected_amount_7d` (sums of the daily expected values; daily intervals are not summed), `alerts` (codes), `alert_message`, `days` (its 7 rows of `outputs/forecasts.csv`). Filters: `merchant_id`, `category`, `alert`; `sort_by`, `order` |
+| `GET /api/forecast/merchants/{merchant_id}` | E1, implemented: one merchant's entry; **404** if unknown or not forecast |
+| `GET /api/forecast/backtest` | E1, implemented: rows of `outputs/forecast_backtest.csv` (filters `scope`, `subset`, `horizon` default `all`, `method`) plus `chosen_method`, `selection_rule`, `backtest_origins` |
+
+### Response conventions
+
+- Field names match the CSV column names in §1–§4c (snake_case).
+- Lists are returned as `{"items": [...], "total": <int>}`.
+- Errors are returned as `{"detail": "<message>"}` with HTTP 400 (bad filter) or 404 (unknown ID).
+- Before `outputs/` files exist, anomaly, incident and forecast endpoints return empty lists, never invented data.
+
+## 6. Forecast files (extension E1) — IMPLEMENTED, awaiting team agreement
+
+**Owner:** innovation team, E1 (`backend/forecast/forecast.py`).
+**Read by:** backend.
+Method and evidence: [forecast_evaluation.md](forecast_evaluation.md).
+
+The forecast is the **expected normal activity** for the 7 days after the
+last data day: what the merchant should do if no operational anomaly
+happens. Intervals are 80% and 95% prediction intervals on the daily count.
+
+### `outputs/forecasts.csv`: one row per merchant × forecast day
+
+| Column | Type | Meaning |
+|---|---|---|
+| `merchant_id`, `merchant_category` | text | Merchant. |
+| `date`, `day_of_week` | text | Forecast day. |
+| `horizon` | integer | 1 = the day after the last data day … 7. |
+| `is_holiday`, `holiday` | 0/1, text | Algerian public holiday (name, empty otherwise). |
+| `forecast_count` | decimal | Expected number of transactions. |
+| `lower_80`, `upper_80`, `lower_95`, `upper_95` | integer | Prediction intervals for the count. |
+| `normal_level` | decimal | The merchant's usual level for that weekday, before any holiday effect. |
+| `forecast_amount` | decimal | Expected transaction value (known amounts, all statuses, like `total_amount`). |
+| `amount_lower_80`, `amount_upper_80` | decimal | 80% interval for the value, from backtest errors. |
+| `history_days`, `normal_days` | integer | Days of history, and how many were used as "normal". |
+| `method`, `origin` | text | Method chosen by the backtest; last data day used. |
+| `alerts` | text | Codes separated by `; `: `expected_drop`, `inactive_at_origin`, `low_history`, `holiday_unmodelled`, `calendar_incomplete`. Empty = no alert. |
+| `alert_message` | text | Plain-language explanation of the alerts, with the computed values. |
+
+### `outputs/forecast_network.csv`: one row per forecast day
+
+Same meaning as above for `date`, `day_of_week`, `horizon`, `is_holiday`,
+`holiday`, `forecast_count`, the intervals, the amounts, `method`, `origin`,
+`alerts` and `alert_message`, plus `merchants` (number of merchants
+included). Network alert codes: `expected_drop`, `expected_peak` (among the
+busiest 10% of observed days), `possible_record` (upper 95% bound above the
+busiest observed day), `holiday_unmodelled`.
+
+### `outputs/forecast_backtest.csv`: accuracy evidence
+
+`method, scope (merchant|network), subset (normal|all|holiday|after_anomaly|low_history), horizon (all|1..7), n, mae, wape, bias, coverage_80, coverage_95, width_80`.
+
+### `outputs/forecast_summary.json`
+
+`origin`, `horizon_days`, `chosen_method`, `selection_rule`, `backtest_origins`,
+`detector_output_available` (the file was found and compared),
+`detector_flags_used` (the chosen method keeps flagged days out of
+"normal"), `detector_flagged_days`, `candidate_wape_normal_days` (every
+candidate's backtest WAPE), `ml_alternative` (the gradient-boosting
+settings), `weekday_factors`, `holiday_factor`, `holiday_days_seen`,
+`network_dispersion`, `prior_weight_days`, `unusual_tail_probability`,
+`excluded_merchant_days` and `amount_ratio_q10_q90`.
+
+### Dependency on the anomaly detector
+
+Optional. If `outputs/anomalies.csv` exists with `merchant_id, date,
+is_anomaly`, the backtest compares the forecast with and without its flagged
+days kept out of "normal", and the selection rule decides (D-035). Training
+labels and a built-in robust filter are always used. The current choice and
+its evidence are in `forecast_summary.json` and
+[forecast_evaluation.md](forecast_evaluation.md).
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---|---|---|
+| 1 (proposed) | 2026-11-26 | First proposal. §1 and §3 are fixed; §2, §4 and §5 await team agreement. |
+| 1.1 (proposed) | 2026-11-27 | Added §6 forecast files (E1) and three forecast endpoints in §5. |
+| 1.2 | 2026-11-27 | §5: data endpoints implemented. `/api/dashboard` also returns `previous_period`; `/api/merchants` accepts `sort_by`, `order`; `/api/transactions` accepts `status`, `order`. |
+| 1.3 | 2026-11-27 | §4: the 23 E4 columns of `incidents.csv` documented as implemented (shared and single-merchant incidents, evidence scope and reference method); E3 columns moved to §4.5, still proposed. New §4b: `incident_members.csv` (6 columns, seed/supporting roles). Awaiting team agreement. |
+| 1.5 | 2026-11-27 | §6 implemented: summary keys listed, detector use decided by the backtest. §5: the four `/api/forecast*` endpoints implemented with their response shapes. Awaiting team agreement. |
+| 1.4 | 2026-11-27 | New §4c: E3 output `incident_priority.csv` (18 columns: status, recovery, estimate, four components, priority, rank, owner, action, reasons). §4.5 now points to it: E3 columns are not added to `incidents.csv`. Awaiting team agreement. |
+| 1.5 | 2026-11-27 | §5: incident endpoints implemented (`/api/incidents`, `/api/incidents/{incident_id}`), serving the existing §4, §4b and §4c files unchanged. No output schema changed. |
+| 1.6 | 2026-11-27 | §5: `/api/filters` also returns `holidays` (date, name), the public holidays inside the date range from the forecast's cited calendar. Additive: no other field changed. Used by the overview's network pulse (D-038). |

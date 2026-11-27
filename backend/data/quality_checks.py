@@ -75,9 +75,20 @@ def main():
         # 3. Nothing was silently dropped or invented.
         kept = r.loc[[l - 2 for l in sorted(expected_lines)]].reset_index(drop=True)
         tx_sorted = tx.sort_values("source_line").reset_index(drop=True)
-        same_amount = np.allclose(pd.to_numeric(kept["amount"]).fillna(-1e18),
-                                  tx_sorted["amount"].fillna(-1e18))
-        check(f"{split}: amounts identical to originals (missing kept missing)", same_amount)
+        original = pd.to_numeric(kept["amount"])
+        cleaned = tx_sorted["amount"]
+        # D-030: amount = |original amount|; missing stays missing, 0 stays 0.
+        same_amount = (original.isna().equals(cleaned.isna())
+                       and np.allclose(original.abs().dropna(), cleaned.dropna(), rtol=0, atol=1e-9))
+        check(f"{split}: amounts equal the absolute original amounts (missing kept missing)", same_amount)
+        check(f"{split}: amount_is_negative marks exactly the originally negative amounts",
+              ((original < 0).astype(int).values == tx_sorted["amount_is_negative"].values).all(),
+              f"{int((original < 0).sum())} converted")
+        check(f"{split}: amount_is_zero and amount_is_missing match the originals",
+              ((original == 0).astype(int).values == tx_sorted["amount_is_zero"].values).all()
+              and (original.isna().astype(int).values == tx_sorted["amount_is_missing"].values).all())
+        check(f"{split}: no negative amount remains in cleaned transactions",
+              not (cleaned < 0).any(), f"{int((cleaned < 0).sum())} negative")
         check(f"{split}: statuses identical to originals",
               (kept["transaction_status"].values == tx_sorted["transaction_status"].values).all())
         channel_ok = (kept["payment_channel"].fillna("Unknown").values == tx_sorted["payment_channel"].values).all()
@@ -126,6 +137,17 @@ def main():
         check(f"{split}: total_amount reconciles with transaction amounts",
               abs(m["total_amount"].sum() - tx["amount"].sum()) < 0.05,
               f"{m['total_amount'].sum():.2f} vs {tx['amount'].sum():.2f}")
+        accepted_tx = tx[tx["transaction_status"] == "Accepted"]
+        check(f"{split}: accepted_amount reconciles with Accepted transaction amounts",
+              abs(m["accepted_amount"].sum() - accepted_tx["amount"].sum()) < 0.05,
+              f"{m['accepted_amount'].sum():.2f} vs {accepted_tx['amount'].sum():.2f}")
+        amount_columns = ["total_amount", "accepted_amount", "average_amount", "median_amount",
+                          "min_amount", "max_amount", "hist_mean_total_amount_28d"]
+        negative_md = int((m[amount_columns] < 0).sum().sum())
+        check(f"{split}: no negative merchant-day amount figures", negative_md == 0, f"{negative_md} negative")
+        check(f"{split}: negative_amount_count reconciles with amount_is_negative",
+              m["negative_amount_count"].sum() == tx["amount_is_negative"].sum(),
+              f"{int(tx['amount_is_negative'].sum())} transactions")
         no_activity = m["has_activity"] == 0
         check(f"{split}: rates are empty (not 0) on zero-activity days",
               m.loc[no_activity, ["rejection_rate", "cancellation_rate", "refund_rate"]].isna().all().all())

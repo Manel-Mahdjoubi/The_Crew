@@ -5,7 +5,7 @@ what it changed, and why. All numbers come from running the pipeline on the
 official files; they are also saved in `data/processed/cleaning_stats.json`.
 
 Column definitions are in [data_dictionary.md](data_dictionary.md).
-Decisions are recorded in [decision_log.md](decision_log.md) (D-005 to D-011).
+Decisions are recorded in [decision_log.md](decision_log.md) (D-005 to D-011, and D-030 for negative amounts).
 
 ## How to reproduce
 
@@ -14,7 +14,7 @@ From the repository root (tested with Python 3.13.9 and pandas 2.3.3):
 ```bash
 pip install -r backend/requirements.txt
 python backend/data/prepare_data.py      # writes data/processed/
-python backend/data/quality_checks.py    # 54 checks, exit code 1 if any fails
+python backend/data/quality_checks.py    # 66 checks, exit code 1 if any fails
 ```
 
 The four official CSV files must be in `data/`. They are read only; their
@@ -37,7 +37,7 @@ checks confirm they did not change.
 | **Clean transaction rows** | **24,429** | **8,732** |
 | Missing amounts (kept, flagged) | 44 | 22 |
 | Zero amounts (kept, flagged) | 32 | 11 |
-| Negative amounts (kept, flagged) | 35 | 8 |
+| Negative amounts (kept, converted to positive, flagged) | 35 | 8 |
 | Missing channel → `Unknown` | 195 | 71 |
 | Missing category → recovered | 475 of 475 | 192 of 192 |
 | Merchants | 35 | 36 |
@@ -46,6 +46,7 @@ checks confirm they did not change.
 | Zero-activity merchant-days | 7 | 11 |
 
 **Only exact duplicates were removed. No other row was dropped and no value was invented.**
+The only value transformed is the sign of the 35 + 8 negative amounts (Step 3, D-030).
 
 ## Step 0: Validation before cleaning
 
@@ -91,21 +92,35 @@ Effect on aggregates:
 - They are excluded from sums, averages and medians (the value is unknown).
 - `amount_known_count` and `missing_amount_count` show how many amounts each daily figure is based on.
 
-## Step 3: Zero and negative amounts kept and flagged
+## Step 3: Zero amounts kept; negative amounts converted to positive
 
 | | Train | Test |
 |---|---|---|
-| Zero amounts | 32 | 11 |
-| Negative amounts | 35 | 8 |
+| Zero amounts (kept as 0) | 32 | 11 |
+| Negative amounts converted to positive | 35 | 8 |
 | Negative amounts by status | Accepted 33, Declined 2 | Accepted 8 |
+| Sum of the original negative amounts | −374,176.94 | −135,661.56 |
 
-Flags: `amount_is_zero`, `amount_is_negative`.
+**Rule (D-030):** a negative `amount` is replaced by its **absolute value**
+(−1,529.54 → 1,529.54). Positive amounts are unchanged, 0 stays 0 and a
+missing amount stays missing. Only the `amount` column is changed; no row is
+dropped. The original files are not modified.
+
+Flags: `amount_is_zero`, and `amount_is_negative = 1` when the **original**
+amount was negative, so every converted row stays identifiable. Per
+merchant-day, `negative_amount_count` counts them.
+
+All amount figures use the converted values: `total_amount`,
+`accepted_amount` (Accepted only), average, median, min, max and
+`hist_mean_total_amount_28d`. Because a negative amount used to be
+subtracted and is now added, each affected `total_amount` rose by twice the
+absolute value: +748,353.88 in train (35 merchant-days) and +271,323.12 in
+test (8 merchant-days).
 
 **Negative amounts are not refunds.** Every `Refunded` row has a positive
 amount, and almost all negatives are `Accepted`. Their meaning (reversal,
-correction or data error) is unknown, so they are kept exactly as given and
-**included** in `total_amount` and `accepted_amount`. Teams that want to
-exclude them can use `negative_amount_count` or the transaction-level flag.
+correction or data error) is unknown; converting them is a team data rule,
+not a finding about what they represent.
 
 The largest amount (exactly 600,000.00, train) was also kept. It is unusual
 but not invalid.
@@ -208,7 +223,7 @@ The quality checks prove there is no leakage in two ways:
 - Features recomputed on data cut off at 6 dates give the same values as the full file.
 - Multiplying day *d*'s values by 10 does not change day *d*'s baselines.
 
-## Quality checks: 54 of 54 passed
+## Quality checks: 66 of 66 passed
 
 Full output: `data/processed/quality_checks.txt`. In short:
 
@@ -216,11 +231,12 @@ Full output: `data/processed/quality_checks.txt`. In short:
 |---|---|
 | Originals | All 4 files unchanged (SHA-256) |
 | Duplicates | Removed rows are exactly the raw exact duplicates; none remain |
-| Nothing lost or invented | Amounts, statuses, channels and known categories match the originals row by row |
+| Nothing lost or invented | Amounts equal the absolute original amounts (missing kept missing); `amount_is_negative`, `amount_is_zero` and `amount_is_missing` match the originals; statuses, channels and known categories match row by row |
+| Negative amounts | None left in the cleaned transactions or in any merchant-day amount figure; `negative_amount_count` reconciles with the flag |
 | Dates | All timestamps and merchant-day dates are valid; `date` matches `transaction_date` |
 | Keys | Merchant-day keys are unique; the calendar is complete with no gaps |
 | Zero days | Every calendar day without transactions is present with count 0 and empty rates |
-| Reconciliation | Sum of daily counts = clean rows; statuses and channels add up; `total_amount` sums to the same value as the transaction amounts |
+| Reconciliation | Sum of daily counts = clean rows; statuses and channels add up; `total_amount` and `accepted_amount` sum to the same values as the transaction amounts |
 | Privacy | No `masked_pan` column or card-number pattern in any processed file |
 | Schemas | Train and test have the same columns and types (test only lacks the 2 label columns) |
 | Labels | One-to-one join; values identical to the original labels |
@@ -233,5 +249,5 @@ Full output: `data/processed/quality_checks.txt`. In short:
 2. **Small daily volumes.** About 13 transactions per merchant per day means one declined payment can move `rejection_rate` by 5–25 points. Use `transaction_count` or a minimum-volume rule alongside rates.
 3. **No holiday flag.** 2026-11-01 (a public holiday in Algeria) shows a network-wide drop in the test data. A cited holiday calendar should be added at feature-engineering time.
 4. **New merchant.** MER-6060 has `has_training_history = 0` and only 0–10 days of history. Its 28-day features become available after 7 days.
-5. **Negative and zero amounts** are included in amount totals. Exclude them with the flags if a team's indicator needs to.
+5. **Negative amounts are converted to positive** (D-030) and zero amounts are kept; both are included in amount totals. Use `amount_is_negative` / `negative_amount_count` to find or exclude the converted rows.
 6. **`count_change_pct`** is empty when the previous day had 0 transactions (division by zero), and on a merchant's first day.

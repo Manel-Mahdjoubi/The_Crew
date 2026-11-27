@@ -1,0 +1,8 @@
+date,day_of_week,horizon,is_holiday,holiday,merchants,forecast_count,lower_80,upper_80,lower_95,upper_95,forecast_amount,amount_lower_80,amount_upper_80,method,origin,alerts,alert_message
+2026-11-14,Saturday,1,0,,36,516.6371,485.0,549.0,468.0,566.0,7012701.433,6164407.7405,8143681.6467,gamma_poisson_all,2026-11-13,expected_peak; possible_record,About 517 transactions expected: among the busiest 10% of days observed (threshold 511). The upper bound (566) is above the busiest day observed (531).
+2026-11-15,Sunday,2,0,,36,443.5246,414.0,473.0,398.0,489.0,6020289.96,5292043.6416,6991218.0524,gamma_poisson_all,2026-11-13,,
+2026-11-16,Monday,3,0,,36,442.6679,413.0,472.0,397.0,488.0,6008662.273,5281822.5016,6977715.099,gamma_poisson_all,2026-11-13,,
+2026-11-17,Tuesday,4,0,,36,434.5028,405.0,464.0,390.0,479.0,5897830.3481,5184397.3962,6849008.648,gamma_poisson_all,2026-11-13,,
+2026-11-18,Wednesday,5,0,,36,437.0575,408.0,467.0,392.0,482.0,5932507.8985,5214880.1655,6889278.854,gamma_poisson_all,2026-11-13,,
+2026-11-19,Thursday,6,0,,36,424.4978,395.0,454.0,380.0,469.0,5762025.823,5065020.5094,6691302.1167,gamma_poisson_all,2026-11-13,,
+2026-11-20,Friday,7,0,,36,505.1675,473.0,537.0,457.0,554.0,6857016.0467,6027554.8872,7962887.949,gamma_poisson_all,2026-11-13,possible_record,The upper bound (554) is above the busiest day observed (531).

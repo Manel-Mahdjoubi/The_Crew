@@ -3351,7 +3351,7 @@ TE-003370,3370,MER-1741,2026-11-01 16:26:16,2026-11-01,4074.59,0,0,0,E-commerce 
 TE-003371,3371,MER-8657,2026-11-01 16:29:47,2026-11-01,18879.97,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Travel & Hospitality,0
 TE-003372,3372,MER-2976,2026-11-01 16:32:37,2026-11-01,4057.64,0,0,0,Mobile App,0,Accepted,Healthcare & Pharmacy,0
 TE-003373,3373,MER-6928,2026-11-01 16:32:46,2026-11-01,2260.47,0,0,0,Mobile App,0,Accepted,Healthcare & Pharmacy,0
-TE-003374,3374,MER-6681,2026-11-01 16:51:25,2026-11-01,-51047.52,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
+TE-003374,3374,MER-6681,2026-11-01 16:51:25,2026-11-01,51047.52,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
 TE-003375,3375,MER-7916,2026-11-01 16:53:02,2026-11-01,6046.05,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Food & Dining,0
 TE-003376,3376,MER-6681,2026-11-01 16:53:37,2026-11-01,14121.23,0,0,0,Contactless / NFC,0,Accepted,Electronics & Tech,0
 TE-003377,3377,MER-9151,2026-11-01 17:04:46,2026-11-01,2637.8,0,0,0,TPE / POS Terminal,0,Accepted,Food & Dining,0
@@ -3877,7 +3877,7 @@ TE-003902,3902,MER-5940,2026-11-03 00:23:32,2026-11-03,20307.71,0,0,0,Bank Trans
 TE-003903,3903,MER-6681,2026-11-03 00:24:55,2026-11-03,31680.44,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
 TE-003904,3904,MER-4211,2026-11-03 00:25:19,2026-11-03,3193.69,0,0,0,Mobile App,0,Accepted,Food & Dining,0
 TE-003905,3905,MER-1988,2026-11-03 00:33:07,2026-11-03,3541.93,0,0,0,Bank Transfer / Virement,0,Accepted,Groceries & Supermarkets,0
-TE-003906,3906,MER-1494,2026-11-03 00:38:29,2026-11-03,-23285.07,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Retail & Apparel,0
+TE-003906,3906,MER-1494,2026-11-03 00:38:29,2026-11-03,23285.07,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Retail & Apparel,0
 TE-003907,3907,MER-8657,2026-11-03 00:39:27,2026-11-03,67922.63,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Travel & Hospitality,0
 TE-003908,3908,MER-8904,2026-11-03 00:43:37,2026-11-03,1651.6,0,0,0,TPE / POS Terminal,0,Accepted,Digital Services & Telecom,0
 TE-003909,3909,MER-7175,2026-11-03 00:48:10,2026-11-03,2685.01,0,0,0,Unknown,1,Declined,Food & Dining,0
@@ -4328,7 +4328,7 @@ TE-004357,4357,MER-5446,2026-11-04 03:14:34,2026-11-04,11362.07,0,0,0,E-commerce
 TE-004358,4358,MER-7669,2026-11-04 03:29:29,2026-11-04,7711.05,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Food & Dining,0
 TE-004359,4359,MER-7422,2026-11-04 03:31:04,2026-11-04,58862.97,0,0,0,Mobile App,0,Refunded,Travel & Hospitality,0
 TE-004360,4360,MER-6681,2026-11-04 03:31:18,2026-11-04,75017.5,0,0,0,Mobile App,0,Accepted,Electronics & Tech,0
-TE-004361,4361,MER-3717,2026-11-04 03:31:41,2026-11-04,-13044.5,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Groceries & Supermarkets,0
+TE-004361,4361,MER-3717,2026-11-04 03:31:41,2026-11-04,13044.5,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Groceries & Supermarkets,0
 TE-004362,4362,MER-2976,2026-11-04 03:32:45,2026-11-04,2233.7,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Healthcare & Pharmacy,0
 TE-004363,4363,MER-1741,2026-11-04 03:33:21,2026-11-04,6085.49,0,0,0,Contactless / NFC,0,Accepted,Groceries & Supermarkets,0
 TE-004364,4364,MER-6928,2026-11-04 03:33:34,2026-11-04,6614.39,0,0,0,TPE / POS Terminal,0,Accepted,Healthcare & Pharmacy,0
@@ -4505,7 +4505,7 @@ TE-004534,4534,MER-1988,2026-11-04 12:06:25,2026-11-04,1508.26,0,0,0,TPE / POS T
 TE-004535,4535,MER-5199,2026-11-04 12:13:11,2026-11-04,2224.28,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Digital Services & Telecom,1
 TE-004536,4536,MER-1000,2026-11-04 12:18:57,2026-11-04,24565.42,0,0,0,E-commerce (CIB / Edahabia),0,Declined,Electronics & Tech,0
 TE-004537,4537,MER-1494,2026-11-04 12:19:42,2026-11-04,2944.86,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Retail & Apparel,0
-TE-004538,4538,MER-1247,2026-11-04 12:28:12,2026-11-04,-7685.4,0,0,1,TPE / POS Terminal,0,Accepted,Electronics & Tech,0
+TE-004538,4538,MER-1247,2026-11-04 12:28:12,2026-11-04,7685.4,0,0,1,TPE / POS Terminal,0,Accepted,Electronics & Tech,0
 TE-004539,4539,MER-6187,2026-11-04 12:28:12,2026-11-04,1624.55,0,0,0,Contactless / NFC,0,Accepted,Food & Dining,0
 TE-004540,4540,MER-2482,2026-11-04 12:32:49,2026-11-04,7258.99,0,0,0,TPE / POS Terminal,0,Accepted,Retail & Apparel,0
 TE-004541,4541,MER-1494,2026-11-04 12:35:06,2026-11-04,26158.44,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Retail & Apparel,0
@@ -5867,7 +5867,7 @@ TE-005902,5902,MER-6928,2026-11-07 08:50:44,2026-11-07,5035.59,0,0,0,TPE / POS T
 TE-005903,5903,MER-6434,2026-11-07 08:50:55,2026-11-07,11587.81,0,0,0,Mobile App,0,Accepted,Retail & Apparel,0
 TE-005904,5904,MER-5199,2026-11-07 08:51:06,2026-11-07,1231.67,0,0,0,Mobile App,0,Declined,Digital Services & Telecom,0
 TE-005905,5905,MER-7422,2026-11-07 08:56:41,2026-11-07,23954.33,0,0,0,TPE / POS Terminal,0,Accepted,Travel & Hospitality,0
-TE-005906,5906,MER-1000,2026-11-07 08:57:18,2026-11-07,-8899.8,0,0,1,Mobile App,0,Accepted,Electronics & Tech,0
+TE-005906,5906,MER-1000,2026-11-07 08:57:18,2026-11-07,8899.8,0,0,1,Mobile App,0,Accepted,Electronics & Tech,0
 TE-005907,5907,MER-4211,2026-11-07 08:57:19,2026-11-07,2237.85,0,0,0,TPE / POS Terminal,0,Accepted,Food & Dining,0
 TE-005908,5908,MER-9151,2026-11-07 08:59:56,2026-11-07,2570.5,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Food & Dining,0
 TE-005909,5909,MER-5199,2026-11-07 09:00:02,2026-11-07,3404.14,0,0,0,Mobile App,0,Accepted,Digital Services & Telecom,0
@@ -6939,7 +6939,7 @@ TE-006981,6981,MER-8904,2026-11-09 16:41:53,2026-11-09,2295.4,0,0,0,TPE / POS Te
 TE-006982,6982,MER-4458,2026-11-09 16:48:21,2026-11-09,5190.36,0,0,0,Mobile App,0,Accepted,Groceries & Supermarkets,0
 TE-006983,6983,MER-1000,2026-11-09 16:50:00,2026-11-09,14305.95,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
 TE-006984,6984,MER-5693,2026-11-09 16:53:24,2026-11-09,5596.48,0,0,0,Bank Transfer / Virement,0,Accepted,Food & Dining,0
-TE-006985,6985,MER-1494,2026-11-09 16:55:43,2026-11-09,-13242.76,0,0,1,TPE / POS Terminal,0,Accepted,Retail & Apparel,0
+TE-006985,6985,MER-1494,2026-11-09 16:55:43,2026-11-09,13242.76,0,0,1,TPE / POS Terminal,0,Accepted,Retail & Apparel,0
 TE-006986,6986,MER-9398,2026-11-09 17:04:58,2026-11-09,1266.68,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Food & Dining,0
 TE-006987,6987,MER-6681,2026-11-09 17:05:23,2026-11-09,9130.66,0,0,0,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
 TE-006988,6988,MER-8657,2026-11-09 17:08:04,2026-11-09,79147.83,0,0,0,Mobile App,0,Accepted,Travel & Hospitality,0
@@ -8107,7 +8107,7 @@ TE-008161,8161,MER-2235,2026-11-12 12:29:34,2026-11-12,19759.88,0,0,0,TPE / POS 
 TE-008162,8162,MER-8410,2026-11-12 12:30:01,2026-11-12,,1,0,0,E-commerce (CIB / Edahabia),0,Accepted,Digital Services & Telecom,0
 TE-008163,8163,MER-3223,2026-11-12 12:43:38,2026-11-12,13609.46,0,0,0,TPE / POS Terminal,0,Accepted,Healthcare & Pharmacy,0
 TE-008164,8164,MER-4458,2026-11-12 12:50:05,2026-11-12,3847.63,0,0,0,Contactless / NFC,0,Accepted,Groceries & Supermarkets,0
-TE-008165,8165,MER-8163,2026-11-12 12:55:30,2026-11-12,-3628.89,0,0,1,Contactless / NFC,0,Accepted,Digital Services & Telecom,0
+TE-008165,8165,MER-8163,2026-11-12 12:55:30,2026-11-12,3628.89,0,0,1,Contactless / NFC,0,Accepted,Digital Services & Telecom,0
 TE-008166,8166,MER-6681,2026-11-12 12:56:12,2026-11-12,55559.91,0,0,0,Contactless / NFC,0,Accepted,Electronics & Tech,0
 TE-008167,8167,MER-1988,2026-11-12 13:02:59,2026-11-12,6903.91,0,0,0,Bank Transfer / Virement,0,Accepted,Groceries & Supermarkets,0
 TE-008168,8168,MER-7916,2026-11-12 13:03:10,2026-11-12,2223.93,0,0,0,TPE / POS Terminal,0,Accepted,Food & Dining,0
@@ -8336,7 +8336,7 @@ TE-008391,8391,MER-1494,2026-11-13 03:00:20,2026-11-13,14028.5,0,0,0,Mobile App,
 TE-008392,8392,MER-3223,2026-11-13 03:00:25,2026-11-13,3325.6,0,0,0,TPE / POS Terminal,0,Accepted,Healthcare & Pharmacy,0
 TE-008393,8393,MER-6187,2026-11-13 03:00:25,2026-11-13,1591.48,0,0,0,Mobile App,0,Accepted,Food & Dining,0
 TE-008394,8394,MER-3223,2026-11-13 03:09:29,2026-11-13,5368.64,0,0,0,TPE / POS Terminal,0,Accepted,Healthcare & Pharmacy,0
-TE-008395,8395,MER-1000,2026-11-13 03:11:00,2026-11-13,-14827.62,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
+TE-008395,8395,MER-1000,2026-11-13 03:11:00,2026-11-13,14827.62,0,0,1,E-commerce (CIB / Edahabia),0,Accepted,Electronics & Tech,0
 TE-008396,8396,MER-1000,2026-11-13 03:15:26,2026-11-13,15607.18,0,0,0,TPE / POS Terminal,0,Accepted,Electronics & Tech,0
 TE-008397,8397,MER-6060,2026-11-13 03:18:05,2026-11-13,2906.59,0,0,0,TPE / POS Terminal,0,Accepted,Healthcare & Pharmacy,0
 TE-008398,8398,MER-7669,2026-11-13 03:22:51,2026-11-13,1205.23,0,0,0,Contactless / NFC,0,Accepted,Food & Dining,0

@@ -10,6 +10,17 @@ __pycache__/
 .venv/
 venv/
 .ipynb_checkpoints/
+.pytest_cache/
+
+# Secrets
+.env
+
+# Email-alert runtime state (which incidents were already emailed); local to each machine
+backend/alerts/state/
+
+# Frontend
+node_modules/
+frontend/dist/
 
 # Editors / OS
 .vscode/

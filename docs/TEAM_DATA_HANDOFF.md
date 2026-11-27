@@ -7,9 +7,8 @@ For the full list of every column, see [data_dictionary.md](data_dictionary.md).
 For every cleaning step and its counts, see
 [data_cleaning_report.md](data_cleaning_report.md).
 
-> **Where the files are:** branch `data-preparation`, folder
-> `data/processed/`. If you don't see them, ask the data-prep owner whether
-> the branch has been pushed and merged yet.
+> **Where the files are:** branch `main`, folder `data/processed/`
+> (merged in PR #1). Run `git pull` on `main` to get them.
 
 ---
 
@@ -111,13 +110,15 @@ fill empty cells with 0 without thinking about what that means.
 |---|---|---|
 | Exact duplicate rows (153 train, 58 test) | Removed. These are the only rows deleted. | `duplicates_removed_count` per merchant-day |
 | Missing amount (44 train, 22 test) | **Kept.** Not filled in. | Transaction files: `amount` is empty and `amount_is_missing = 1`. Merchant-day: the payment counts in `transaction_count` but is left out of the amount figures. |
-| Zero or negative amount | **Kept as is.** Included in `total_amount`. | `amount_is_zero`, `amount_is_negative`, plus `zero_amount_count` and `negative_amount_count` |
+| Zero amount (32 train, 11 test) | **Kept as 0.** Included in `total_amount`. | `amount_is_zero`, `zero_amount_count` |
+| Negative amount (35 train, 8 test) | **Kept, converted to its absolute value** (D-030). Included in `total_amount` as a positive value. | `amount` is positive; `amount_is_negative = 1` marks the original sign; `negative_amount_count` per merchant-day |
 | Missing payment channel | Set to `Unknown`. | `payment_channel_was_missing = 1`, `channel_unknown_count` |
 | Missing merchant category | Recovered from the merchant's other rows (all 667 recovered). | `merchant_category_was_missing = 1` |
 
 Negative amounts are **not refunds**: every Refunded payment has a positive
-amount. Their meaning is unknown. If your indicator should exclude them,
-filter on `amount_is_negative` or use `negative_amount_count`.
+amount. Their meaning is unknown; converting them to positive is a team data
+rule. If your indicator should exclude them, filter on `amount_is_negative`
+or use `negative_amount_count`.
 
 ### Zero-activity days
 
@@ -215,11 +216,20 @@ Possible fixes, which are the AI team's choice and are not done in the shared fi
 - Use more robust references, such as `hist_median_count_28d` or the same-weekday mean.
 - Freeze the baseline at the start of a detected episode.
 
+> **Status (D-039):** the detector uses the 28-day **median** of the merchant's
+> own past (robust to a few anomalous days) plus a 3-day sustained-drop test.
+> Long episodes still lower their own reference; skipping flagged days or
+> freezing the baseline is not implemented.
+
 ### 2. Small daily volumes make rates noisy
 
 Merchants average about 13 payments a day. One declined payment out of 4 is
 already a 25% rejection rate. Always look at `transaction_count` next to any
 rate, and consider a minimum-volume rule before alerting.
+
+> **Status (D-039):** the decline test uses the day's own transaction count as
+> its denominator (Beta-Binomial), and the amount test needs at least 5
+> transactions.
 
 ### 3. Few labels, all in one week
 
@@ -233,6 +243,11 @@ On 1 Nov (a public holiday in Algeria) network activity drops to about 60% of
 normal. This is not an outage. A holiday column, built from a cited public
 calendar, still needs to be added during feature engineering.
 
+> **Status (D-039):** handled in the detector, not in the shared files. On a day
+> named by the cited calendar (`backend/forecast/holidays.py`, D-033) the
+> expected volume is multiplied by that day's network-wide ratio (0.590 on
+> 1 Nov). The forecast has its own holiday factor (D-033).
+
 ### 5. New merchant MER-6060
 
 MER-6060 has no training history (`has_training_history = 0`) and only 0–10
@@ -240,9 +255,13 @@ days of test history. Its 28-day features appear after 7 days, and its
 same-weekday mean is always empty. It needs a documented fallback, such as a
 category-level or network-level reference.
 
+> **Status (D-039):** a merchant with fewer than 7 days of its own history is
+> scored against its category for context but never flagged (criticality
+> `none`). MER-6060 has 0 flags in the test period.
+
 ### 6. Amounts
 
-- Negative and zero amounts are included in `total_amount` and `accepted_amount`.
+- Negative amounts are converted to positive (D-030); they and zero amounts are included in `total_amount` and `accepted_amount`. No amount figure is negative.
 - The currency is not stated in the data.
 - The largest training amount is exactly 600,000.00. It was kept, but it is suspicious.
 
@@ -284,9 +303,10 @@ After the pipeline, from the repository root:
 python backend/data/quality_checks.py
 ```
 
-It runs 54 checks:
+It runs 66 checks:
 - originals unchanged
 - duplicates removed and none remaining
+- amounts equal the absolute original amounts, flags match, no negative amount left
 - no card numbers in any processed file
 - valid dates and unique keys
 - zero-activity days preserved
@@ -299,7 +319,7 @@ It runs 54 checks:
 Expected last line:
 
 ```text
-54/54 checks passed
+66/66 checks passed
 ```
 
 Each check prints `PASS` or `FAIL`, and the result is saved to
