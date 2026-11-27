@@ -9,8 +9,6 @@ incidents.
 > This is an operational monitoring tool. It is **not** fraud detection, and
 > the word "fraud" is never used in the product.
 
-- Project brief: [docs/reference/project_brief.md](docs/reference/project_brief.md)
-- Official specification: [docs/reference/SATIM_Hackathon_Specification_Claude_Optimized.md](docs/reference/SATIM_Hackathon_Specification_Claude_Optimized.md)
 - Architecture: [docs/architecture.md](docs/architecture.md) · Shared contracts: [docs/contracts.md](docs/contracts.md)
 
 ---
@@ -122,8 +120,28 @@ end-to-end tests: [frontend/README.md](frontend/README.md).
 | `backend/api/` | Backend team | FastAPI application (reads files, serves JSON) |
 | `backend/tests/` | Everyone | pytest tests, one file per module |
 | `frontend/` | Frontend team | React dashboard (talks to the API only) |
-| `docs/` | Everyone | Architecture, contracts, data docs, decision log, reference documents |
+| `docs/` | Everyone | Architecture, contracts, data docs, model and forecast evaluation, decision log |
 | `business/` | Innovation / product | B1–B4 business deliverables |
+
+## Known limitations
+
+- **Few labels, one week.** All 31 labelled anomalies (7 episodes) fall in 17–24 Oct, and the alert threshold
+  was chosen on that week, so the validation figures are indicative, not a hold-out result
+  ([docs/model_evaluation.md](docs/model_evaluation.md)).
+- **Partial drops are often missed.** At about 13 payments a day the activity-drop check needs a very large
+  fall: 1 of the 11 labelled drop days is flagged, and by the no-activity check.
+- **Unverified early flags.** Before the labelled week, 91 training days are flagged, 84 of them by the
+  overall-pattern check, mostly in the first week when merchants have little history. They cannot be checked
+  against labels, and incidents leave the short-history ones out (D-023).
+- **Holidays.** The detector halves its drop and no-activity scores on 1 Nov, a date written in
+  `backend/detection/features.py`; the forecast and the dashboard read a cited calendar (D-033). The
+  forecast's holiday effect (× 0.61) comes from that single holiday.
+- **Network forecast ranges are a little narrow:** in the backtest they held 78% and 90% of days instead of
+  80% and 95% ([docs/forecast_evaluation.md](docs/forecast_evaluation.md)).
+- **Provisional business values.** Criticality bands, incident thresholds, priority weights, recovery
+  thresholds and owner roles wait for the business pack (D-017, D-022, D-026–D-029).
+- **Two explanation modules.** The detector writes its explanations with `backend/detection/explanations.py`;
+  `backend/explanations/` (D-019) is tested but not connected.
 
 ## Team rules
 

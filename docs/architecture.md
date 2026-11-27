@@ -30,7 +30,7 @@ The_Crew/
 │   ├── contracts.md               shared CSV schemas + API contract
 │   ├── data_dictionary.md  data_cleaning_report.md  TEAM_DATA_HANDOFF.md
 │   ├── decision_log.md
-│   └── reference/                 project brief + official specification
+│   └── model_evaluation.md  forecast_evaluation.md
 └── business/                      B1–B4 deliverables
 ```
 

@@ -287,8 +287,8 @@ frozen reference:
 `Technical operations (channel / gateway)` for channel rejection;
 `Merchant support` for single-merchant interruptions, drops and rejections;
 `Network monitoring analyst` for category losses, surges and atypical
-incidents. These are descriptive roles from the project brief, to be
-confirmed with the product owner (B2). There is no automatic escalation.
+incidents. These are descriptive roles, to be confirmed with the product
+owner (B2). There is no automatic escalation.
 
 ---
 

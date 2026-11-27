@@ -1,8 +1,8 @@
 """
 Approach C: supervised Random Forest classifier, for comparison only.
 
-The project brief and specification both ask the team to try and document a
-supervised alternative, even if it is ultimately rejected. This module is
+The specification asks the team to try and document at least one alternative
+approach, even if it is ultimately rejected. This module is
 not used by predict.py to produce the submitted predictions; it exists so
 evaluate.py can report real numbers on it before deciding against it (see
 docs/model_evaluation.md and the decision log for the evidence and reasoning).

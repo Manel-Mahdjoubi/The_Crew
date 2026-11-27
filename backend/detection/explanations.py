@@ -1,10 +1,10 @@
 """
 Deterministic, evidence-grounded explanation generator (specification section
-2.4 / project brief section 2.3). No language model is used: every sentence
-is built from the row's own computed values.
+2.4). No language model is used: every sentence is built from the row's own
+computed values.
 
-Wording rules (project brief "Non-negotiable terminology and privacy rules",
-provisional pending the business team's B4 explanation standard):
+Wording rules (the team's terminology and privacy rules, provisional pending
+the business team's B4 explanation standard):
 - Never the word "fraud".
 - Operational language only: drop, surge, rejection increase, interruption,
   atypical behaviour.

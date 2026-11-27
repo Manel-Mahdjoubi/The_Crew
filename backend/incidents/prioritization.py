@@ -60,7 +60,7 @@ TYPE_ACTIONABILITY = {
 REJECTION_WITHOUT_CHANNEL_ACTIONABILITY = 70
 URGENCY = {"detected": 100, "active": 100, "recovering": 60, "resolved": 20}
 
-# Descriptive roles from the project brief: unconfirmed suggestions, not SATIM job titles (D-029).
+# Descriptive roles: unconfirmed suggestions, not SATIM job titles (D-029).
 TECH_OPS, MERCHANT_SUPPORT, ANALYST = ("Technical operations (channel / gateway)", "Merchant support",
                                        "Network monitoring analyst")
 OWNERS = {

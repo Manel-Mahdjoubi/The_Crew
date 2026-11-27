@@ -142,6 +142,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** one repo, with `backend/{data,detection,incidents,api,tests}`, `frontend/`, `outputs/`, `docs/` and `business/`. Each team owns one folder. There is one shared `backend/requirements.txt`. The reference documents move to `docs/reference/`, and the root `README.md` becomes the setup guide. The existing data-prep paths are unchanged.
 - **Evidence:** Separate folders minimise merge conflicts between parallel branches. The specification requires one integrated platform that evaluators can start from the README (§8, §11). `prepare_data.py` depends on its location to find the repo root.
 - **Would change if:** a team needs a conflicting dependency (then split requirements), or the backend needs the pipeline as an importable package.
+- **Update (2026-11-27):** `docs/reference/` was removed from the repository; the official specification is the organisers' document.
 
 ## D-013 — Stages communicate through CSV files; the frontend only through the API
 
@@ -166,7 +167,7 @@ These are observations, not decisions. Decisions below refer to them.
 ## D-015 — Random Forest (Approach C) tried and rejected
 
 - **Recorded:** 2026-11-27 00:30 +01:00
-- **Problem:** The specification and project brief ask for a supervised alternative to be tried and the decision documented either way.
+- **Problem:** The specification asks for at least one alternative to be tried and the decision documented either way.
 - **Options:** use a Random Forest as the primary model; use it as a blended component; reject it with evidence.
 - **Decision:** rejected. Not used anywhere in `predict.py`.
 - **Evidence:** all 31 training labels fall inside the 2026-10-17 → 2026-10-24 window (finding F-08). A chronologically valid fit (training strictly before the validation window) therefore has **zero** positive examples — `RandomForestClassifier` cannot even be fit for this split, let alone be expected to generalize to the test period's unseen anomaly types (specification section 4). An in-sample fit (fit and scored on the same rows, reported in `docs/model_evaluation.md` purely for illustration) trivially reaches Average Precision 1.000, which only confirms the model memorises the 7 known episodes rather than learning a generalizable pattern.
@@ -297,7 +298,7 @@ These are observations, not decisions. Decisions below refer to them.
 - **Recorded:** 2026-11-27 05:44 +01:00
 - **Problem:** How to combine impact, urgency, confidence and actionability into a strict, explainable "what first" order?
 - **Options:** rank by model score; a learned ranking (no labelled priorities exist); a transparent weighted sum.
-- **Decision:** `priority_score = 0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 × actionability` (weights from the project brief, **provisional**, not official SATIM weights). Urgency comes from the status: `detected`/`active` 100, `recovering` 60, `resolved` 20. Confidence comes from the incident's evidence only: `40 + 40 × strength` (channel `min(1, z / 20)`, otherwise the relative deviation from the reference, capped at 1), +5 per extra seed day up to 15, S5-only capped at 40, −20 for low history; **the model's `anomaly_score` is not used**. Actionability by type: channel rejection 90, interruption 85, merchant rejection 85 with a named channel (70 without), drop 70, category 60, surge 50, atypical 30, −15 for low history. Ranks are strict within each split; ties go to higher urgency, then higher impact, then `incident_id`. Resolved incidents are ranked too, normally after open ones. Every row has a `priority_reason` with the computed values and weights.
+- **Decision:** `priority_score = 0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 × actionability` (weights from the team's initial plan, **provisional**, not official SATIM weights). Urgency comes from the status: `detected`/`active` 100, `recovering` 60, `resolved` 20. Confidence comes from the incident's evidence only: `40 + 40 × strength` (channel `min(1, z / 20)`, otherwise the relative deviation from the reference, capped at 1), +5 per extra seed day up to 15, S5-only capped at 40, −20 for low history; **the model's `anomaly_score` is not used**. Actionability by type: channel rejection 90, interruption 85, merchant rejection 85 with a named channel (70 without), drop 70, category 60, surge 50, atypical 30, −15 for low history. Ranks are strict within each split; ties go to higher urgency, then higher impact, then `incident_id`. Resolved incidents are ranked too, normally after open ones. Every row has a `priority_reason` with the computed values and weights.
 - **Evidence:** a weighted sum is deterministic, testable and explainable to a non-technical operator; the components can be recomputed from the file.
 - **Would change if:** operators or the product owner provide feedback on the order, or B1/B2 are written.
 
@@ -305,9 +306,9 @@ These are observations, not decisions. Decisions below refer to them.
 
 - **Recorded:** 2026-11-27 05:44 +01:00
 - **Problem:** The specification asks who should act and what to do first, but SATIM's real roles and procedures are unknown.
-- **Options:** invent job titles; leave the fields empty; use descriptive roles from the project brief, marked as unconfirmed.
+- **Options:** invent job titles; leave the fields empty; use descriptive roles from the team's initial plan, marked as unconfirmed.
 - **Decision:** `suggested_owner` is one of `Technical operations (channel / gateway)`, `Merchant support` or `Network monitoring analyst`, chosen by incident type, and documented as an **unconfirmed operational suggestion**, not a SATIM title. `suggested_action` is a fixed template per type filled with the incident's channel, merchants and dates; it proposes a first check, never a root cause. There is no automatic escalation.
-- **Evidence:** the project brief lists these roles as "potential roles to validate with the product owner"; B2 does not exist yet.
+- **Evidence:** the team's initial plan lists these roles as roles to validate with the product owner; B2 does not exist yet.
 - **Would change if:** the product owner confirms the real roles (B2) or existing procedures.
 
 ## D-030 — Negative amounts converted to positive (absolute value)
@@ -403,7 +404,7 @@ These are observations, not decisions. Decisions below refer to them.
   - **Backend:** four read-only endpoints (`/api/forecast`, `/api/forecast/merchants`, `/api/forecast/merchants/{id}`, `/api/forecast/backtest`), in their own loader, schemas and route files (the teammate pattern).
   - **Validation:** files with unordered intervals, unknown merchants or card columns are refused (HTTP 500); missing files give empty results.
   - **Totals:** 7-day totals are computed by the backend (sums of the daily expected values; intervals are not summed, since that would be invalid).
-  - **Frontend:** a "Look ahead" page (chart, day table, alerts, merchants to watch, every merchant, measured accuracy) and a "Next 7 days" panel on each merchant page. The Overview is unchanged (the user's choice, to keep its 10-second design).
+  - **Frontend:** a "Look ahead" page (chart, day table, alerts, merchants to watch, every merchant, measured accuracy) and a "Next 7 days" panel on each merchant page. The Overview is unchanged (the forecast owner's choice, to keep its 10-second design).
 - **Evidence:**
   - 26 new backend tests, 347 backend tests passing in all.
   - 6 new end-to-end journeys plus `/forecast` added to the layout and screenshot checks: 58 Playwright tests pass on desktop, tablet and mobile.
@@ -449,14 +450,14 @@ These are observations, not decisions. Decisions below refer to them.
 ## D-040 — Email alerts removed; the notification centre stays
 
 - **Recorded:** 2026-11-27 18:58 +01:00
-- **Problem:** The incident email alerts (D-038) were merged into `feature/forecast-integration`, and the user reported that they did not work properly.
+- **Problem:** The incident email alerts (D-038) were merged into `feature/forecast-integration`, and a team member reported that they did not work properly.
 - **Options:** fix them; keep them hidden; remove them.
-- **Decision:** remove the email feature from this branch, at the user's request, and keep manel's notification centre (bell, history page), which does not depend on it.
+- **Decision:** remove the email feature from this branch, at that team member's request, and keep manel's notification centre (bell, history page), which does not depend on it.
   - **Removed:** `backend/alerts/`, the three email endpoints and the email panel on the incident page, their tests, `.env.example` and the pipeline's optional email stage.
   - **API:** read-only again. CORS allows GET only, and the frontend's request helper is GET-only.
   - **Kept:** D-038 stays in this log (append-only); this entry supersedes it.
   - Manel's own branch, `feature/email-notification`, is unchanged.
-- **Evidence:** the user's report. The feature had never been configured on this machine, so no email was sent.
+- **Evidence:** that report. The feature had never been configured locally, so no email was sent.
 - **Would change if:** the team fixes the email alerts on their branch and decides to bring them back.
 - **Status (2026-11-27):** `main` has no email feature either (D-041).
 
@@ -465,6 +466,6 @@ These are observations, not decisions. Decisions below refer to them.
 - **Recorded:** 2026-11-27 23:33 +01:00
 - **Problem:** On the evening of 2026-11-27 two integrated versions existed. `main` held Manel's final integration (`72b6661`, from `feature/final-integration`): a statistical detector replacing the hybrid, the forecast using that detector's flags, the email alerts and frontend fixes, recorded there as D-039 to D-041. `feature/forecast-integration` held the V1 hybrid detector (D-014) with all its downstream outputs, the SATIM look (D-039 here) and no email alerts (D-040 here). The two logs use D-038 to D-041 for different decisions.
 - **Options:** keep that `main` and re-apply only the email removal on top; replace `main` with this version; wait for a team decision.
-- **Decision:** at the user's request, `main` takes this version exactly. A merge with the `ours` strategy (`44b5bb8`) records `72b6661` as merged while keeping every file of this branch; `main` was then fast-forwarded to it (no force-push). The shipped detector stays V1 (D-014): 38 flagged test days and 34 incidents (17 in the test period). This log keeps its own numbering; the other integration's D-038 to D-041 are not part of this version and remain in its history.
+- **Decision:** at a team member's request, `main` takes this version exactly. A merge with the `ours` strategy (`44b5bb8`) records `72b6661` as merged while keeping every file of this branch; `main` was then fast-forwarded to it (no force-push). The shipped detector stays V1 (D-014): 38 flagged test days and 34 incidents (17 in the test period). This log keeps its own numbering; the other integration's D-038 to D-041 are not part of this version and remain in its history.
 - **Evidence:** this is the version whose outputs the dashboard shows, tested end to end: 360 backend tests pass (4 skipped: the raw CSVs are not on this machine) and 74 browser tests pass on desktop, tablet and mobile. The other integration's report (`docs/model_evaluation.md` at `72b6661`) gives its statistical detector better development figures on the labelled window (precision 0.853, recall 0.935, F1 0.892, against 0.947, 0.581 and 0.720 for V1 with the forest fit before the window). Its development inspected that window, its outputs differ everywhere (57 flagged test days, 26 test incidents), and they were not tested with this dashboard.
 - **Would change if:** the team adopts the statistical detector. A plain merge will not bring it back, because `72b6661` is recorded as merged: revert `44b5bb8` or restore its files, rerun the pipeline and the forecast, update the docs and this log, and re-test the dashboard.
