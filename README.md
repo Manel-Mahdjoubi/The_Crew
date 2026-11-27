@@ -50,7 +50,8 @@ This runs every stage in order:
 | 1. Data preparation | `backend/data/prepare_data.py` | `data/processed/` | ✅ available |
 | 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (54 checks) |
 | 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ available ([model evaluation](docs/model_evaluation.md)) |
-| 4. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)); priority and status (E3) not yet |
+| 4. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
+| 5. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
 
 The pipeline stops at the first failing stage. Stages that don't exist yet
 are skipped with a message; they never produce placeholder results.
@@ -63,6 +64,7 @@ in `data/`, run the detection stage directly against the already-committed
 python backend/detection/predict.py    # writes outputs/anomalies.csv, outputs/y_pred_anomalies.csv
 python backend/detection/evaluate.py   # chronological validation, writes docs/model_evaluation.md
 python backend/incidents/build_incidents.py   # writes outputs/incidents.csv, outputs/incident_members.csv
+python backend/incidents/build_priorities.py  # writes outputs/incident_priority.csv
 ```
 
 ## 4. Run the tests

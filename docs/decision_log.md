@@ -247,3 +247,48 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** `outputs/incidents.csv` (23 columns, docs/contracts.md §4) and `outputs/incident_members.csv` (6 columns, §4b). IDs `INC-001…` form one gap-free sequence over train and test, sorted by start date, shared first, type, merchants; the same inputs give the same IDs. Members are model-flagged rows only; `affected_merchants_on_channel` counts merchants with at least one decline on the channel and is context, not membership. `evidence_scope` (`channel_network`, `category`, `merchant`) and `reference_method` state what the evidence describes and how its reference was obtained. Shared incidents are worded as "possible shared incidents" with a daily-data, no-root-cause caveat. Priority, status, action and owner are left to E3 (§4.5).
 - **Evidence:** the builder's output checks enforce the schema, integer columns, gap-free IDs, unique membership, no train/test mixing, seed-based scores and scope/method consistency; rebuilding gives byte-identical files.
 - **Would change if:** the API or E3 needs additional fields, or the team agrees a different incident granularity.
+
+## D-025 — E3 triage: a separate stage and a separate output file
+
+- **Recorded:** 2026-11-27 05:44 +01:00
+- **Problem:** Where should E3's priority, status, action and owner live without changing E4's committed output?
+- **Options:** add the E3 columns to `incidents.csv` (as contracts §4.5 first proposed); a separate file joined on `incident_id`.
+- **Decision:** a separate stage, `backend/incidents/build_priorities.py` (pipeline stage 5), writing only `outputs/incident_priority.csv`, one row per incident (contracts §4c). `incidents.csv` and `incident_members.csv` are read, never written. Other inputs: the model's daily flags in `anomalies.csv`, the processed merchant-day files and the clean transactions (for channel recovery). The training labels and card data are never read. Every input and the result are validated first; on any failure nothing is written. This supersedes the location proposed in contracts §4.5; D-024 is unchanged.
+- **Evidence:** E4's outputs and IDs were reviewed and committed; keeping them untouched means E3 can be re-run or replaced without reopening E4.
+- **Would change if:** the API needs a single combined file.
+
+## D-026 — E3 status: per-split as-of dates and frozen recovery references
+
+- **Recorded:** 2026-11-27 05:44 +01:00
+- **Problem:** How to say whether an incident is still going on or has recovered, using daily data and without letting the incident distort its own baseline?
+- **Options:** use the model's flags only; compare later days with the rolling 28-day reference; compare with a reference frozen at the incident's start.
+- **Decision:** `status_as_of` is the last date of the incident's own split (train 2026-10-24, test 2026-11-13); later data is never used, so train incidents never see the test period. An incident whose last member day is that date is `detected` (started that day) or `active`. Otherwise each later day of the split is compared with the reference **frozen at the incident's start** (past days only): volume ≥ 80% of the frozen mean; rejection ≤ frozen rate + 5 points; channel z-score below 2 against the frozen channel rate; surge ≤ 150% of the frozen mean; S5-only: the model no longer flags the merchant. Two consecutive normal days give `resolved`; at least one normal day gives `recovering`; none gives `active`. For volume incidents a missing model flag alone never counts as recovery. A missing frozen reference gives `recovering` with an explicit "recovery cannot be verified" reason. These thresholds are **provisional**.
+- **Evidence:** rolling references are contaminated by the incident itself: the day after the 2026-11-05 E-commerce spike, the channel's 28-day reference rose from 3.5% to 5.0%. The detector rarely flags drops (S1), so "not flagged" does not mean "back to normal". MER-6060 has no 28-day reference.
+- **Would change if:** the product owner defines recovery criteria, or the data becomes intraday.
+
+## D-027 — E3 impact: approximate transaction estimates and a provisional type order
+
+- **Recorded:** 2026-11-27 05:44 +01:00
+- **Problem:** How to compare the size of very different incidents without monetary data or a business impact matrix (B1 is not written)?
+- **Options:** use the model's `anomaly_score`; use money amounts; use transaction-count differences against frozen references plus a type order.
+- **Decision:** `estimated_affected_transactions` counts transactions against the frozen reference over the seed days: volume shortfall (interruption, drop, category), excess declines (merchant rejection), the channel's excess declines across all its merchants counted once (channel rejection), excess transactions (surge), absolute deviation (S5). These are approximations, never financial losses or customer counts. `impact = type base + 30 × min(1, estimate / 100) + 20 × min(1, (merchants − 1) / 9)`, capped at 100, with type bases rejection and interruption 50, drop 40, surge 25, atypical 10. The type order is a **temporary stand-in until B1**, not an official impact matrix.
+- **Evidence:** the model score saturates (15 of 38 incidents at 100) and cannot separate incidents; transaction counts are in the data for every incident type.
+- **Would change if:** B1 defines an impact matrix or business costs become available.
+
+## D-028 — E3 priority: components, provisional weights, strict per-split ranking
+
+- **Recorded:** 2026-11-27 05:44 +01:00
+- **Problem:** How to combine impact, urgency, confidence and actionability into a strict, explainable "what first" order?
+- **Options:** rank by model score; a learned ranking (no labelled priorities exist); a transparent weighted sum.
+- **Decision:** `priority_score = 0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 × actionability` (weights from the project brief, **provisional**, not official SATIM weights). Urgency comes from the status: `detected`/`active` 100, `recovering` 60, `resolved` 20. Confidence comes from the incident's evidence only: `40 + 40 × strength` (channel `min(1, z / 20)`, otherwise the relative deviation from the reference, capped at 1), +5 per extra seed day up to 15, S5-only capped at 40, −20 for low history; **the model's `anomaly_score` is not used**. Actionability by type: channel rejection 90, interruption 85, merchant rejection 85 with a named channel (70 without), drop 70, category 60, surge 50, atypical 30, −15 for low history. Ranks are strict within each split; ties go to higher urgency, then higher impact, then `incident_id`. Resolved incidents are ranked too, normally after open ones. Every row has a `priority_reason` with the computed values and weights.
+- **Evidence:** a weighted sum is deterministic, testable and explainable to a non-technical operator; the components can be recomputed from the file.
+- **Would change if:** operators or the product owner provide feedback on the order, or B1/B2 are written.
+
+## D-029 — E3 owners and actions: descriptive, unconfirmed roles
+
+- **Recorded:** 2026-11-27 05:44 +01:00
+- **Problem:** The specification asks who should act and what to do first, but SATIM's real roles and procedures are unknown.
+- **Options:** invent job titles; leave the fields empty; use descriptive roles from the project brief, marked as unconfirmed.
+- **Decision:** `suggested_owner` is one of `Technical operations (channel / gateway)`, `Merchant support` or `Network monitoring analyst`, chosen by incident type, and documented as an **unconfirmed operational suggestion**, not a SATIM title. `suggested_action` is a fixed template per type filled with the incident's channel, merchants and dates; it proposes a first check, never a root cause. There is no automatic escalation.
+- **Evidence:** the project brief lists these roles as "potential roles to validate with the product owner"; B2 does not exist yet.
+- **Would change if:** the product owner confirms the real roles (B2) or existing procedures.

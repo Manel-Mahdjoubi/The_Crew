@@ -1,14 +1,16 @@
 # backend/incidents — Innovation team
 
-Groups the detector's flagged merchant-days into incidents (E4, implemented)
-and will rank them and track recovery (E3, not implemented yet).
+Groups the detector's flagged merchant-days into incidents (E4) and ranks
+them, with status and recovery, into a "what first" queue (E3). Both are
+implemented.
 
 ## Run
 
 ```bash
-python backend/incidents/build_incidents.py   # from the repository root
-python backend/pipeline.py                     # or the whole pipeline: this is stage 4
-pytest backend/tests                           # incident tests: test_incident_*.py, test_build_incidents.py
+python backend/incidents/build_incidents.py   # E4, from the repository root
+python backend/incidents/build_priorities.py  # E3, after E4
+python backend/pipeline.py                     # or the whole pipeline: E4 is stage 4, E3 is stage 5
+pytest backend/tests                           # incident tests: test_incident_*.py, test_build_*.py
 ```
 
 The builder prints a summary per split. On any problem it prints `ERROR: ...`,
@@ -98,8 +100,8 @@ anomaly_score, role`. Each model-flagged merchant-day appears at most once.
 `role` is `seed` (the rows that define the incident) or `supporting` (an S5
 day attached to the same merchant's S1–S4 episode).
 
-The priority, status, suggested action and owner columns of
-`docs/contracts.md` §4 belong to E3 and are not produced yet.
+The priority, status, suggested action and owner belong to E3 and are in a
+separate file, `outputs/incident_priority.csv` (see "Prioritization (E3)" below).
 
 ## Rules (E4)
 
@@ -149,3 +151,58 @@ output contract is `docs/contracts.md` §4 and §4b.
 - Incidents are cut at the train/test boundary, even if a real event
   continued across it.
 - If a run fails, older output files stay in place; rerun after fixing the input.
+
+## Prioritization (E3)
+
+Code: `prioritization.py` (status, components, ranking, owner, action,
+reasons: small pure functions) and `build_priorities.py` (loading,
+validation, writing). Contract: `docs/contracts.md` §4c. Decisions: D-025
+to D-029. **All weights, bases and thresholds are provisional** (fields of
+`PrioritizationConfig`), not official SATIM rules.
+
+**Inputs (read-only):** `outputs/incidents.csv`, `outputs/incident_members.csv`
+(E4, never modified), the model's daily flags in `outputs/anomalies.csv`,
+the processed merchant-day files (indicator and `hist_*` reference columns
+only) and the clean transactions (channel rejection). The training labels
+and card data are never read. On any invalid input or result the builder
+prints `ERROR: ...`, exits with code 1 and writes nothing. Options for tests:
+`--inputs DIR`, `--processed DIR`, `--outputs DIR`.
+
+**Output:** `outputs/incident_priority.csv`, one row per incident, joined on
+`incident_id`.
+
+**How it works**
+
+1. **Status** as of the last date of the incident's own split (train and test
+   are judged separately; later data is never used). Last member day on that
+   date: `detected` (started that day) or `active`. Otherwise each later day
+   is compared with the reference **frozen at the incident's start**: volume
+   ≥ 80% of the frozen mean, rejection ≤ frozen rate + 5 points, channel
+   z-score < 2 against the frozen channel rate, surge ≤ 150% of the frozen
+   mean, S5-only: no longer flagged. Two consecutive normal days: `resolved`;
+   one or more: `recovering`; none: `active`. No frozen reference (e.g. a new
+   merchant): `recovering`, "Recovery cannot be verified". A missing model
+   flag alone never counts as recovery for a volume incident.
+2. **Estimated affected transactions** against the frozen reference over the
+   seed days (shortfall, excess declines, the channel's excess declines
+   counted once across all its merchants, excess transactions, absolute
+   deviation for S5). Approximations, never financial losses.
+3. **Components (0–100):** impact = type base (rejection and interruption 50,
+   drop 40, surge 25, atypical 10; a stand-in until B1) + up to 30 for the
+   estimate + up to 20 for breadth. Urgency from status (open 100,
+   recovering 60, resolved 20). Confidence from the incident's evidence
+   (z-score or relative deviation, extra seed days, S5 cap, low history),
+   **never from the model's `anomaly_score`**. Actionability by type.
+4. **Priority** = 0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 ×
+   actionability. Strict rank 1..n within each split; ties: urgency, impact,
+   `incident_id`.
+5. **Owner and action:** `Technical operations (channel / gateway)`,
+   `Merchant support` or `Network monitoring analyst`, by type. These are
+   unconfirmed descriptive roles, not SATIM job titles. The action is a first
+   check, never a root cause. No automatic escalation.
+
+**Limitations:** daily data only; statuses describe the last day of each
+split, not the present; thresholds and weights are not validated against
+confirmed incidents; impact bases stand in for B1, roles for B2; an
+incident on the last day of a split has no later data, so it can only be
+`detected` or `active`.

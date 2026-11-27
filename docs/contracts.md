@@ -174,16 +174,12 @@ export the source of the displayed reference, so E4 reports:
 - If any input or result check fails, the builder exits with an error and
   writes **neither** file (older files are left as they were).
 
-### 4.5 Columns planned for E3 — PROPOSED, not produced yet
+### 4.5 E3 columns — moved to a separate file
 
-| Column | Type | Meaning |
-|---|---|---|
-| `status` | text | `detected`, `active`, `recovering` or `resolved` (recovery criteria to be documented by the innovation team). |
-| `priority_rank` | integer | Strict rank 1, 2, 3, … (1 = handle first). |
-| `priority_score` | decimal 0–100 | Combined score. |
-| `impact`, `urgency`, `confidence`, `actionability` | decimal 0–100 | Score components (the weights will be documented in the decision log). |
-| `suggested_action` | text | First investigation step. |
-| `suggested_owner` | text | Who should act. The roles come from B2 and must not be presented as confirmed SATIM titles. |
+The E3 columns (status, priority, components, action, owner) are **not**
+added to `incidents.csv`. They are produced in
+`outputs/incident_priority.csv` (§4c, decision D-025), joined on
+`incident_id`, so E4's two files stay exactly as E4 writes them.
 
 ## 4b. `outputs/incident_members.csv` — E4 IMPLEMENTED, awaiting team agreement
 
@@ -201,6 +197,98 @@ most once** (in at most one incident); every incident has at least one seed.
 | 6 | `role` | text | `seed`: a row that defines the incident (S1–S4 rows, and the S5 rows of a `MERCHANT_ATYPICAL` incident). `supporting`: an S5 row attached to the same merchant's S1–S4 episode because it falls on the day before or after that episode's seed days; supporting rows never set `max_anomaly_score` and never appear in shared incidents. |
 
 Rows are sorted by `incident_id`, `date`, `merchant_id`.
+
+## 4c. `outputs/incident_priority.csv` — E3 IMPLEMENTED, awaiting team agreement
+
+**Owner:** innovation team (`backend/incidents/build_priorities.py`, pipeline stage 5).
+**Read by:** backend (later), frontend through the API (later).
+**Rules:** `backend/incidents/prioritization.py`; decisions D-025 to D-029.
+
+One row per incident of `incidents.csv`, joined on `incident_id`. It answers
+"what first": a status, four component scores, a weighted priority, a strict
+rank within the split, a suggested role and first action, and the reasons.
+Every value is computed from E4's files, the model's daily flags and the
+processed data. **All weights, bases and thresholds are provisional**
+(D-026 to D-028): starting values chosen for this hackathon, not official
+SATIM rules, and not validated against confirmed incidents.
+
+| # | Column | Type | Meaning |
+|---|---|---|---|
+| 1 | `incident_id` | text | The incident in `incidents.csv` (exactly one row each). |
+| 2 | `split` | text | `train` or `test`, copied from `incidents.csv`. Ranking and status are computed per split. |
+| 3 | `status` | text | `detected`, `active`, `recovering` or `resolved` as of `status_as_of` (see 4c.1). |
+| 4 | `status_as_of` | text `YYYY-MM-DD` | The last date of the incident's split (train: last training day; test: last test day). Taken from the data, never hard-coded. Later data is never used. |
+| 5 | `status_reason` | text | Why that status, with the dates and values checked. |
+| 6 | `recovery_indicator` | text | What the recovery check compares: `transaction_count`, `total_amount`, `rejection_rate`, `channel_rejection_rate`, `member_transaction_count` or `model_flag` (see 4c.1). |
+| 7 | `frozen_reference` | decimal or empty | The reference that indicator is compared with, **frozen at the incident's start date** (past days only, so the incident cannot lower its own baseline). Empty when none exists or for `model_flag`. |
+| 8 | `estimated_affected_transactions` | decimal or empty | Approximate number of transactions involved (see 4c.2). **Not a financial loss and not a customer count.** Empty when it cannot be estimated. |
+| 9 | `estimate_basis` | text | How column 8 was computed (see 4c.2). |
+| 10 | `impact` | decimal 0–100 | See 4c.3. |
+| 11 | `urgency` | decimal 0–100 | See 4c.3. |
+| 12 | `confidence` | decimal 0–100 | Strength of the incident's evidence (see 4c.3). **Never derived from the model's `anomaly_score`.** |
+| 13 | `actionability` | decimal 0–100 | How far the evidence narrows where to look (see 4c.3). |
+| 14 | `priority_score` | decimal 0–100 | `0.40 × impact + 0.25 × urgency + 0.20 × confidence + 0.15 × actionability`, rounded to 2 decimals. |
+| 15 | `priority_rank` | integer | Strict rank 1, 2, 3, … within the split (1 = handle first). Ties: higher urgency, then higher impact, then `incident_id`. |
+| 16 | `suggested_owner` | text | A descriptive role, an **unconfirmed operational suggestion**, not a SATIM job title (see 4c.4). |
+| 17 | `suggested_action` | text | First investigation step, filled with the incident's own channel, merchants and dates. |
+| 18 | `priority_reason` | text | Plain-language explanation of the rank: the four components with their computed inputs and the weights. |
+
+### 4c.1 Status and recovery
+
+`status_as_of` is the split's last date. An incident whose last member day is
+that date is `detected` (it also started that day) or `active`. Otherwise
+each later day of the same split, up to `status_as_of`, is checked against
+the reference frozen at the incident's start:
+
+| Incident type | `recovery_indicator` | A day is normal again when |
+|---|---|---|
+| `MERCHANT_INTERRUPTION`, `MERCHANT_ACTIVITY_DROP` | `transaction_count` | count ≥ 80% of the frozen 28-day mean |
+| `MERCHANT_REJECTION` | `rejection_rate` | rate ≤ frozen 28-day rate + 5 points (a day without transactions is not normal) |
+| `MERCHANT_SURGE` | `transaction_count`, or `total_amount` for amount surges | value ≤ 150% of the frozen 28-day mean |
+| `MERCHANT_ATYPICAL` | `model_flag` | the model does not flag the merchant that day |
+| `CHANNEL_REJECTION` | `channel_rejection_rate` | the channel's z-score against the **frozen** pre-incident rate is below 2 |
+| `CATEGORY_ACTIVITY_LOSS` | `member_transaction_count` | members' total ≥ 80% of their summed frozen means |
+
+- `resolved`: two consecutive normal days.
+- `recovering`: at least one normal day, but not yet two in a row; **or**
+  the frozen reference is missing (e.g. a new merchant), in which case the
+  reason says that recovery cannot be verified.
+- `active` (incident already ended): no day since the incident is back to
+  normal, even if the model no longer flags it.
+- For volume incidents, the absence of a model flag alone is **never**
+  treated as recovery: the counts must be back.
+
+### 4c.2 Estimated affected transactions
+
+Approximate transaction counts over the incident's seed days, against the
+frozen reference:
+
+| `estimate_basis` | Incident types | Calculation |
+|---|---|---|
+| `volume_shortfall` | interruption, drop | Σ max(0, frozen mean − count) |
+| `excess_declines` | merchant rejection | Σ max(0, declined − count × frozen rate) |
+| `channel_excess_declines` | channel rejection | Σ over the incident days of max(0, channel declines − channel transactions × frozen channel rate), using all merchants on the channel once (no double counting of members) |
+| `category_volume_shortfall` | category activity loss | Σ max(0, members' summed frozen means − members' total count) |
+| `excess_transactions` | surge | Σ max(0, count − frozen mean) (an amount surge can show few extra transactions) |
+| `absolute_deviation` | atypical (S5) | Σ |count − frozen mean| |
+| `not_estimable_no_reference` | any | no frozen reference: column 8 is empty |
+
+### 4c.3 Components (0–100, provisional)
+
+| Component | Calculation |
+|---|---|
+| `impact` | Type base + scale + breadth, capped at 100. Base (a **temporary stand-in until B1 exists**, not an official impact matrix): rejection and interruption 50, activity drop 40, surge 25, atypical 10. Scale: up to 30 points, `30 × min(1, estimate / 100)`. Breadth: up to 20 points, `20 × min(1, (merchants − 1) / 9)`, where merchants is the larger of `merchant_count` and `affected_merchants_on_channel`. |
+| `urgency` | From the status only: `detected` and `active` 100, `recovering` 60, `resolved` 20. Open incidents therefore normally rank first. |
+| `confidence` | `40 + 40 × evidence strength`, plus 5 per extra seed day (up to 15); S5-only incidents are capped at 40; `low_history` subtracts 20; clamped to 0–100. Evidence strength: channel incidents `min(1, z / 20)`; others `min(1, |observed − reference| / reference)` from `incidents.csv`, 0 if no reference. The model's `anomaly_score` is not used. |
+| `actionability` | By type: channel rejection 90, interruption 85, merchant rejection 85 with a named channel (70 without), activity drop 70, category loss 60, surge 50, atypical 30; `low_history` subtracts 15. |
+
+### 4c.4 Suggested owners (unconfirmed roles)
+
+`Technical operations (channel / gateway)` for channel rejection;
+`Merchant support` for single-merchant interruptions, drops and rejections;
+`Network monitoring analyst` for category losses, surges and atypical
+incidents. These are descriptive roles from the project brief, to be
+confirmed with the product owner (B2). There is no automatic escalation.
 
 ---
 
@@ -254,12 +342,12 @@ in the table below). They will follow the steps in `backend/api/README.md`.
 | `GET /api/transactions` | Paged transaction list (`limit`, default 100; `offset`): `transaction_id`, `transaction_date`, `amount`, `payment_channel`, `transaction_status`, `merchant_category`. **No card data.** |
 | `GET /api/anomalies` | Rows of `outputs/anomalies.csv` (filterable by `split`, `is_anomaly`, `criticality`, `signal`) |
 | `GET /api/anomalies/{merchant_id}/{date}` | One anomaly with its full evidence and explanation |
-| `GET /api/incidents` | Rows of `outputs/incidents.csv`, ordered by `priority_rank` |
+| `GET /api/incidents` | Rows of `outputs/incidents.csv` joined with `outputs/incident_priority.csv` on `incident_id`, ordered by `priority_rank` |
 | `GET /api/incidents/{incident_id}` | One incident with its member anomalies |
 
 ### Response conventions
 
-- Field names match the CSV column names in §1–§4b (snake_case).
+- Field names match the CSV column names in §1–§4c (snake_case).
 - Lists are returned as `{"items": [...], "total": <int>}`.
 - Errors are returned as `{"detail": "<message>"}` with HTTP 400 (bad filter) or 404 (unknown ID).
 - Before `outputs/` files exist, anomaly and incident endpoints return empty lists, never invented data.
@@ -273,3 +361,4 @@ in the table below). They will follow the steps in `backend/api/README.md`.
 | 1 (proposed) | 2026-11-26 | First proposal. §1 and §3 are fixed; §2, §4 and §5 await team agreement. |
 | 1.2 | 2026-11-27 | §5: data endpoints implemented. `/api/dashboard` also returns `previous_period`; `/api/merchants` accepts `sort_by`, `order`; `/api/transactions` accepts `status`, `order`. |
 | 1.3 | 2026-11-27 | §4: the 23 E4 columns of `incidents.csv` documented as implemented (shared and single-merchant incidents, evidence scope and reference method); E3 columns moved to §4.5, still proposed. New §4b: `incident_members.csv` (6 columns, seed/supporting roles). Awaiting team agreement. |
+| 1.4 | 2026-11-27 | New §4c: E3 output `incident_priority.csv` (18 columns: status, recovery, estimate, four components, priority, rank, owner, action, reasons). §4.5 now points to it: E3 columns are not added to `incidents.csv`. Awaiting team agreement. |

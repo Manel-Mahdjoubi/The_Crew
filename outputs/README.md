@@ -8,8 +8,9 @@ unverified results.
 |---|---|---|
 | `anomalies.csv` | `backend/detection/predict.py` | One row per scored merchant-day, with evidence |
 | `y_pred_anomalies.csv` | `backend/detection/predict.py` | **Official submission file** |
-| `incidents.csv` | `backend/incidents/build_incidents.py` | One row per incident (shared or single-merchant) with its evidence. Priority and status come later (E3) |
-| `incident_members.csv` | `backend/incidents/build_incidents.py` | The model-flagged merchant-days of each incident |
+| `incidents.csv` | `backend/incidents/build_incidents.py` | One row per incident (shared or single-merchant) with its evidence (E4) |
+| `incident_members.csv` | `backend/incidents/build_incidents.py` | The model-flagged merchant-days of each incident (E4) |
+| `incident_priority.csv` | `backend/incidents/build_priorities.py` | One row per incident: status, priority components, rank within its split, suggested role and action (E3). Joined to `incidents.csv` on `incident_id` |
 
 The incident files and their rules are described in
 [backend/incidents/README.md](../backend/incidents/README.md).
