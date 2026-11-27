@@ -2,7 +2,7 @@ import { ArrowLeft, ListChecks } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAnomaly, useIncidents } from "../api/hooks";
 import { CriticalityTag, ErrorState, Loading, Note, PageHeader, Panel, SharedTag, SplitTag, Stat, StatusChip } from "../components/ui";
-import { day, decimal, indicatorLabel, indicatorValue, plainText, signalLabel, signedPct, typeLabel } from "../lib/format";
+import { day, decimal, indicatorLabel, indicatorValue, plainText, referenceLabel, signalLabel, signedPct, typeLabel } from "../lib/format";
 
 // The explanation text may carry labelled parts ("Normal level:", "Suggested next step:",
 // "Detection:"). They are split out for display only; the words are the API's own.
@@ -72,7 +72,7 @@ export default function AnomalyDetail() {
                   )}
                   <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
                     <Stat label={indicatorLabel(a.indicator)} value={indicatorValue(a.indicator, a.observed_value)} sub="observed" />
-                    <Stat label="Model reference" value={indicatorValue(a.indicator, a.reference_value)} sub={a.reference_method ?? "n/a"} />
+                    <Stat label="Model reference" value={indicatorValue(a.indicator, a.reference_value)} sub={referenceLabel(a.reference_method)} />
                     <Stat label="Deviation" value={signedPct(a.deviation_pct, 0)} />
                     <Stat label="Model score" value={decimal(a.anomaly_score, 1)} sub="0–100, not a probability" />
                   </dl>

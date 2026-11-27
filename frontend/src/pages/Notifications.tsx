@@ -58,7 +58,7 @@ export default function Notifications() {
           )}
         <div className="border-t border-rule-soft px-4 py-3">
           <Note>
-            Severity is the detector's criticality of the incident's strongest day (provisional bands, D-017); only
+            Severity is the detector's criticality of the incident's strongest day (provisional bands); only
             the levels present in the data are offered. Atypical-pattern incidents are informational: the detector
             marks them lower confidence, so they carry no severity level. Status is the incident's status on the last
             data day; the data has no status history, so no status-change notifications are generated. Read status is

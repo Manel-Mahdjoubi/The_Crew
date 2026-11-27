@@ -9,7 +9,8 @@ import {
   CriticalityTag, Empty, ErrorState, Loading, Note, PageHeader, Panel, Provisional, SharedTag, SplitTag, Stat, StatusChip,
 } from "../components/ui";
 import {
-  addDays, count, day, dayRange, decimal, indicatorLabel, indicatorValue, plainText, signalLabel, signalsLabel, typeLabel,
+  addDays, count, day, dayRange, decimal, indicatorLabel, indicatorValue, plainText, referenceLabel, signalLabel, signalsLabel,
+  surgeKindLabel, typeLabel,
 } from "../lib/format";
 
 export default function IncidentDetail() {
@@ -40,12 +41,14 @@ function BackLink() {
 function Body({ inc }: { inc: Detail }) {
   const queue = useIncidents({ split: inc.split, limit: 1 });
   const shared = inc.scope === "shared";
+  // A surge incident can group more-payment days and larger-amount days; name what this one actually holds.
+  const title = surgeKindLabel(inc.incident_type, inc.members.map((m) => m.anomaly_type)) ?? typeLabel(inc.incident_type);
 
   return (
     <>
       <BackLink />
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">{typeLabel(inc.incident_type)}<span className="num text-[1.125rem] font-normal text-muted">{inc.incident_id}</span></span>}
+        title={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">{title}<span className="num text-[1.125rem] font-normal text-muted">{inc.incident_id}</span></span>}
         lead={<span className="flex flex-wrap items-center gap-2">
           <StatusChip status={inc.status} />
           {shared && <SharedTag long />}
@@ -75,7 +78,7 @@ function Body({ inc }: { inc: Detail }) {
             <p className="text-[0.9375rem] leading-relaxed text-ink">{plainText(inc.grouping_reason) || "n/a"}</p>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               <Stat label={indicatorLabel(inc.evidence_indicator)} value={indicatorValue(inc.evidence_indicator, inc.evidence_observed)} sub="observed" />
-              <Stat label="Reference" value={indicatorValue(inc.evidence_indicator, inc.evidence_reference)} sub={inc.reference_method ?? "n/a"} />
+              <Stat label="Reference" value={indicatorValue(inc.evidence_indicator, inc.evidence_reference)} sub={referenceLabel(inc.reference_method)} />
               {inc.evidence_zscore !== null && <Stat label="z-score" value={decimal(inc.evidence_zscore, 1)} sub="vs previous 28 days" />}
               {shared && inc.evidence_scope === "channel_network" && (
                 <Stat label="Merchants with declines" value={count(inc.affected_merchants_on_channel)} sub="on the channel; not all flagged" />

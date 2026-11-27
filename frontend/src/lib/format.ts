@@ -64,7 +64,8 @@ const TYPE_LABELS: Record<string, string> = {
   MERCHANT_INTERRUPTION: "Interruption",
   MERCHANT_ACTIVITY_DROP: "Activity drop",
   MERCHANT_REJECTION: "Rejection increase",
-  MERCHANT_SURGE: "Activity surge",
+  // One incident type covers both surge checks (more payments, or larger payment amounts); see surgeKindLabel().
+  MERCHANT_SURGE: "Volume or amount surge",
   MERCHANT_ATYPICAL: "Atypical pattern",
   INTERRUPTION: "Interruption",
   DROP_VOLUME: "Activity drop",
@@ -75,6 +76,20 @@ const TYPE_LABELS: Record<string, string> = {
   NORMAL: "Normal",
 };
 export const typeLabel = (t: string | null | undefined) => (t ? TYPE_LABELS[t] ?? t : NA);
+
+/**
+ * A surge incident's precise kind, from its own flagged days' types: "Volume surge", "Amount surge", or
+ * "Volume and amount surge" when the grouping holds both. Null for any other incident type.
+ */
+export function surgeKindLabel(incidentType: string | null | undefined, memberTypes: (string | null | undefined)[]): string | null {
+  if (incidentType !== "MERCHANT_SURGE") return null;
+  const volume = memberTypes.includes("ATYPICAL_SURGE");
+  const amount = memberTypes.includes("SPIKE_AMOUNT");
+  if (volume && amount) return "Volume and amount surge";
+  if (amount) return TYPE_LABELS.SPIKE_AMOUNT;
+  if (volume) return TYPE_LABELS.ATYPICAL_SURGE;
+  return null;
+}
 
 // The detector's five checks, by the names the desk uses on screen. Their codes (S1–S5) stay internal:
 // they are the values of the `signal` field and of the "Found by" filter, never shown as text.
@@ -110,12 +125,45 @@ export function plainText(text: string | null | undefined): string {
   if (!text) return text ?? "";
   return text
     .replace(/\s*\(S[1-5](?:\s*[-–]\s*S[1-5])?(?:\s*[,;]\s*S[1-5](?:\s*[-–]\s*S[1-5])?)*\)/g, "")
+    // "(S2/SPIKE_AMOUNT)": a check code with the type it reported; the sentence already names both.
+    .replace(/\s*\(S[1-5]\/[A-Z_]+\)/g, "")
+    // "(merchant_own_28d_median_weekday_adjusted)": a reference method name, said in words.
+    .replace(/\(([a-z0-9_]+)\)/g, (whole, method: string) => (REFERENCE_LABELS[method] ? `(${REFERENCE_LABELS[method]})` : whole))
+    // "median_amount 21,276.58": an indicator column name before its value, said in words.
+    .replace(/\b([a-z]+(?:_[a-z]+)+)(?= -?\d)/g, (whole, name: string) => (INDICATOR_LABELS[name] ? INDICATOR_LABELS[name].toLowerCase() : whole))
     .replace(/\bS([1-5])\b/g, (_, n: string) => CHECKS[`S${n}`]);
+}
+
+// How a reference value was computed (the `reference_method` written by the detector and by E4), in words.
+// Unknown methods are shown unchanged rather than guessed.
+const REFERENCE_LABELS: Record<string, string> = {
+  merchant_own_28d_median: "its median over the previous 28 days",
+  merchant_own_28d_median_weekday_adjusted: "its median over the previous 28 days, adjusted for the day of the week",
+  merchant_own_28d_median_holiday_adjusted: "its median over the previous 28 days, adjusted for the public holiday",
+  merchant_own_28d_median_weekday_holiday_adjusted:
+    "its median over the previous 28 days, adjusted for the day of the week and the public holiday",
+  merchant_own_28d_median_of_median_amount: "its usual median transaction amount over the previous 28 days",
+  merchant_own_28d_declined_share: "its share of declined payments over the previous 28 days",
+  merchant_28d_history: "its average over the previous 28 days",
+  merchant_expanding_history: "its average over all its earlier days",
+  category_fallback: "the average of its merchant category",
+  hist_rejection_rate_28d: "its rejection rate over the previous 28 days",
+  hist_mean_total_amount_28d: "its average daily amount over the previous 28 days",
+  channel_previous_28_days: "the channel's rejection rate over the previous 28 days",
+  sum_of_merchant_28d_baselines: "the sum of the merchants' 28-day averages",
+  s5_display_metric_reference: "the displayed figure's usual level",
+};
+/** "merchant_own_28d_declined_share" -> "Its share of declined payments over the previous 28 days". */
+export function referenceLabel(method: string | null | undefined): string {
+  if (!method) return NA;
+  const label = REFERENCE_LABELS[method];
+  return label ? label[0].toUpperCase() + label.slice(1) : method;
 }
 
 const INDICATOR_LABELS: Record<string, string> = {
   transaction_count: "Transactions",
   total_amount: "Total amount",
+  median_amount: "Median transaction amount",
   rejection_rate: "Rejection rate",
   channel_rejection_rate: "Channel rejection rate",
   category_transaction_count: "Category transactions",
@@ -128,6 +176,6 @@ export const indicatorLabel = (i: string | null | undefined) => (i ? INDICATOR_L
 export function indicatorValue(indicator: string | null | undefined, v: number | null | undefined): string {
   if (isMissing(v)) return NA;
   if (indicator && indicator.includes("rate")) return pct(v, 1);
-  if (indicator === "total_amount") return amount(v);
+  if (indicator === "total_amount" || indicator === "median_amount") return amount(v);
   return decimal(v, Number.isInteger(v) ? 0 : 1);
 }
