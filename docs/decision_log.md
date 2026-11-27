@@ -399,3 +399,24 @@ These are observations, not decisions. Decisions below refer to them.
   - 26 new backend tests, 347 backend tests passing in all.
   - 6 new end-to-end journeys plus `/forecast` added to the layout and screenshot checks: 58 Playwright tests pass on desktop, tablet and mobile.
 - **Would change if:** operators want the forecast on the Overview. Then add a compact card that links to `/forecast`.
+
+## D-038 — SATIM look and plain language for controllers
+
+- **Recorded:** 2026-11-27 17:18 +01:00
+- **Problem:** The desk must look like a SATIM tool and be readable by controllers who do not know the project's internal codes. The overview did not say what kind of problems happened. The volume-only network pulse hid the 5 Nov rejection spike, and showed the 1 Nov holiday dip like any other drop.
+- **Options:**
+  - Colours: keep the teal design; make everything SATIM red, charts included; SATIM red for identity and actions, with neutral charts.
+  - Problem types: a donut of anomaly types; ranked bars of flagged days; ranked bars of incidents.
+- **Decision:**
+  - **Brand:** the team-supplied SATIM logo (its outer white made transparent) in a white menu and as the browser icon. SATIM red `#e0201c`, sampled from the logo, marks identity and actions. Links use the darker `#c41c18`: 6.0:1 on white and 5.5:1 on the page grey, where the logo red reaches only 4.4:1.
+  - **Charts:** red stays out of charts because it already means "active incident". Teal keeps one job, the normal level (reference and expected lines, forecast bands). Bars and meters are neutral grey, and the priority bar uses a neutral four-step ramp.
+  - **Plain language:** no internal codes on screen. The five checks have names: activity-drop, surge, rejection, no-activity and overall-pattern. Texts written by the pipeline go through a display filter, `plainText()`, that drops check codes in brackets and names the others. The output files are unchanged.
+  - **Types of problems:** the evaluation period's incidents counted by type, as ranked bars with their flagged days beside them. Counting days would overstate one event: 9 of the 11 rejection-increase days are the single 5 Nov channel incident.
+  - **Network pulse:** a switch between transactions and rejection rate. The rate's reference is the previous 28 days' declined payments divided by all their payments.
+  - **Holidays:** public holidays are marked on the pulse. They come from a new `holidays` field of `/api/filters`, built from the forecast's cited calendar (no date typed in the frontend).
+  - **Guide:** "How it works" rewritten for controllers: what each page gives (Look ahead included), the steps, the five checks, priority and status, forecast alerts, the words used, and the limits.
+- **Evidence:**
+  - Colours were checked with a palette validator. Steel-blue reference lines failed against the shared-incident indigo (normal-vision ΔE 9–10, below the floor of 15), so teal was kept for the normal level. The neutral priority ramp passes the ordinal checks (light end 2.3:1 on white).
+  - A new end-to-end test fails if any page shows an internal code. Others check the problem types against the API, the pulse switch, the holiday markers, the logo and the guide.
+  - Backend: 360 tests pass (4 skipped: the raw CSVs are not on this machine). End-to-end: 64 Playwright tests pass on desktop, tablet and mobile.
+- **Would change if:** SATIM provides an official palette or a vector logo (the supplied PNG is 153×113 px), or controllers prefer counts by flagged day.

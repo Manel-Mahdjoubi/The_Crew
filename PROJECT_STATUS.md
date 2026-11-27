@@ -102,15 +102,23 @@ Not changed this session: the detection model and its outputs, data preparation,
 
 ## In progress
 
-Nothing is half-done in code. The frontend implementation plan has been proposed and awaits approval
-(including the 21st.dev key, the branch to use and the design direction).
+**Uncommitted on `feature/forecast-integration` (2026-11-27), awaiting the user's review on localhost** (D-038):
+
+- SATIM look: the team-supplied logo in the menu and as the browser icon, SATIM red for identity and actions,
+  neutral charts with teal kept only for the normal level, a white menu.
+- Overview: "Types of problems" (evaluation-period incidents by type) and a network-pulse switch between
+  transactions and rejection rate, with public holidays marked; `/api/filters` now returns `holidays`.
+- Plain language: no internal codes on any page; the checks have names; pipeline texts are shown through
+  `plainText()` (output files unchanged). "How it works" rewritten as a guide for controllers, with Look ahead.
+- The merchant forecast panel asks for its 28-day history at once, in parallel with the forecast: this removes
+  the cancelled request that made the "no failed requests" end-to-end test fail after the pull.
 
 ## Not yet implemented
 
-- **Frontend** (D1 web platform): nothing in `frontend/` except its README.
 - **Anomaly fields in data endpoints**: active anomalies on the dashboard, latest score per merchant, anomaly history.
 - **Business pack B1–B4** (D5): `business/` holds only its README. E3's impact order and roles are stand-ins until B1/B2 exist.
-- **Extensions E1 (forecast) and E2 (conversational analyst)**: not started (not planned so far).
+- **Extension E2 (conversational analyst)**: not started (not planned so far). E1, the 7-day forecast, is
+  implemented and shown on the Look ahead page and each merchant page (D-031–D-037).
 - **Demo and Q&A preparation** (D6).
 
 ## Known issues and limitations
@@ -145,7 +153,7 @@ Nothing is half-done in code. The frontend implementation plan has been proposed
 
 | Deliverable | Status |
 |---|---|
-| D1 Working web platform | ⏳ backend and full API (data, anomalies, incidents) done; frontend missing |
+| D1 Working web platform | 🟡 backend, full API and frontend (all pages, forecast, SATIM look) done; final review and merge to `main` pending |
 | D2 AI engine | ✅ model, alternative tried, validation report (limitations above) |
 | D3 Source code and predictions | ✅ pipeline, README, `y_pred_anomalies.csv` (not yet on `main`) |
 | D4 Technical documentation | 🟡 contracts and decision log (28 entries, ≥ 8 required) current; architecture outdated |

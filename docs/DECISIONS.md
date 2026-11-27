@@ -79,6 +79,12 @@ Merged from `feature/forecast-integration`; numbered D-030 to D-036 on that bran
 | Gradient boosting tried as the ML alternative and rejected | D-036 |
 | Read-only API, "Look ahead" page and merchant panel | D-037 |
 
+## Product presentation
+
+| Decision | Entry |
+|---|---|
+| SATIM logo and red for identity and actions; charts neutral, teal only for the normal level; no internal codes on screen; problem types counted by incident; holidays served by `/api/filters` | D-038 |
+
 ## API
 
 | Decision | Entry / source |
