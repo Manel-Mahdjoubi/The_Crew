@@ -26,6 +26,8 @@ uvicorn backend.api.main:app --reload      # from the repository root
 | `GET /api/transactions` | Paged transactions (`limit` ≤ 1000, `offset`, `status`, `order`). **No card data** |
 | `GET /api/anomalies` | Paged **model predictions** from `outputs/anomalies.csv`. By default only flagged days of the test period (`split=test`, `is_anomaly=1`), sorted by score. Filters: the common ones except `channel`, plus `split` (`test`/`train`/`all`), `is_anomaly` (`1`/`0`/`all`), `signal`, `anomaly_type`, `criticality`, `min_score`; `sort_by`, `order`, `limit`, `offset` |
 | `GET /api/anomalies/{merchant_id}/{date}` | One scored merchant-day (flagged or not) with its evidence and explanation; **404** if the merchant or the day is unknown |
+| `GET /api/incidents` | Paged **incident queue**: E4's `incidents.csv` joined with E3's `incident_priority.csv` on `incident_id` (exact column names). By default the test split in `priority_rank` order. Filters: `split` (`test`/`train`/`all`), `status`, `scope`, `incident_type`, `min_priority`, `merchant_id` (incidents that include it), `start_date`/`end_date` (incidents overlapping the period); `sort_by` (`priority_rank`, `priority_score`, `start_date`), `order`, `limit`, `offset` |
+| `GET /api/incidents/{incident_id}` | One incident (same fields) plus its `members` from `incident_members.csv`, each with the model's row from `anomalies.csv` (criticality, type, indicator, evidence, explanation); **404** if unknown |
 
 Common filters, validated the same way everywhere: `merchant_id`,
 `start_date`, `end_date` (inclusive, `YYYY-MM-DD`), `category`, `channel`.
@@ -40,8 +42,24 @@ file is reloaded automatically when it changes (e.g. after a pipeline rerun).
 `channel` is rejected there, because anomalies are scored per merchant-day
 across all channels.
 
-**Not connected yet:** incidents and the forecast; see "Adding a model
-output" below.
+**Incidents** come from E4 (grouping and evidence) and E3 (status, priority,
+owner, action). Keep three things apart in the UI:
+- `priority_score` / `priority_rank` are E3's **operational priority** within
+  a split; a member's `criticality` is the **model's** severity band for one
+  merchant-day. They are different scales.
+- A `shared` incident is a **possible** correlation in daily data, never a
+  confirmed cause (every response carries this in `note`).
+- `estimated_affected_transactions` is an **estimate** (approximate
+  transactions, not a financial loss); `grouping_reason`, `status_reason`,
+  `priority_reason` and `suggested_action` are explanations.
+
+Statuses describe the last date of each split (`status_as_of`), not today.
+While none of the three incident files exists, the list is empty and the
+detail returns 404. If only some exist, or any is invalid, both return
+**500** with the reason. A member's anomaly fields are `null` when
+`anomalies.csv` does not exist yet.
+
+**Not connected yet:** the forecast; see "Adding a model output" below.
 
 ## Structure
 
@@ -55,8 +73,9 @@ backend/api/
 ├── serialize.py      DataFrame -> JSON (NaN -> null)
 ├── schemas.py        response models: the exact JSON shape of every endpoint
 ├── schemas_anomalies.py  response models of the anomaly endpoints
-├── outputs/          loaders for model outputs (anomalies.py); None while a file is missing
-└── routes/           one module per area: meta, dashboard, merchants, transactions, anomalies
+├── schemas_incidents.py  response models of the incident endpoints
+├── outputs/          loaders for model outputs (anomalies.py, incidents.py); None while files are missing
+└── routes/           one module per area: meta, dashboard, merchants, transactions, anomalies, incidents
 ```
 
 Each layer has one job: routes validate input and assemble responses,
