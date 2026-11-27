@@ -28,7 +28,7 @@ data files, and the original outputs are untouched.
 | `66f9b14` | This report | `docs/implementation_report.md` |
 | `57b87d1` | Statistical vs business-rule separation | `calibration.py`, `evaluate.py`, `predict.py`, `test_business_rules.py` |
 | `6d9e2c9` | Leakage tests T1–T6 | `test_leakage_v2.py` (new) |
-| `3f0ad1c` | Feature 1: weekday awareness | `references.py`, `detectors.py`, `predict.py`, `test_weekday.py` (new), `test_business_rules.py` |
+| `ef021fa` | Feature 1: weekday awareness | `references.py`, `detectors.py`, `predict.py`, `test_weekday.py` (new), `test_business_rules.py` |
 
 ### Exact locations
 
