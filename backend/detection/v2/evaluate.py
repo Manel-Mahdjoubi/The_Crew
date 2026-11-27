@@ -197,7 +197,7 @@ def main():
     dev = train_v2[(train_v2["d"] >= DEV_START) & (train_v2["d"] <= DEV_END)].copy()
 
     y_dev = (dev["is_anomaly"] == 1).to_numpy()
-    v2_flag = (dev["is_anomaly_pred"] == 1).to_numpy()
+    v2_flag = (dev["is_anomaly_statistical"] == 1).to_numpy()
     v2_conf = confusion(y_dev, v2_flag)
     v2_ap = average_precision_score(y_dev, dev["anomaly_score"].to_numpy())
 
@@ -383,7 +383,7 @@ def main():
         ("B — development", dev, "contains 31 real positives, so a high rate is expected"),
         ("C — test", test_v2, "unlabelled; rate only, no precision possible"),
     ):
-        flagged = int((frame["is_anomaly_pred"] == 1).sum())
+        flagged = int((frame["is_anomaly_statistical"] == 1).sum())
         rate = flagged / len(frame)
         merchants = frame["merchant_id"].nunique()
         weeks = len(frame) / merchants / 7
@@ -410,6 +410,51 @@ def main():
     add("")
 
     # ---- 6. what the rebuild missed and over-called ---------------------
+    add("## 5b. Mandatory business rules — counted separately, never scored")
+    add("")
+    add("The contactless limit is **not** a statistical detector and no metric above")
+    add("includes it. Every precision, recall, F1, average-precision and alert-rate")
+    add("figure in this report is measured on `is_anomaly_statistical`, the statistical")
+    add("decision alone. The operational flag published in the submission,")
+    add("`is_anomaly`, is the OR of that and a business-rule violation.")
+    add("")
+    add("Why the separation is enforced rather than merely documented: folding the rule")
+    add("into one column drops development precision from 0.875 to 0.162 and F1 from")
+    add("0.889 to 0.276, and reads a region-A alert rate of 54.66% against a 0.5%")
+    add("calibration budget -- not because detection changed, but because a breach of a")
+    add("mandated limit is a matter of fact, not a probabilistic claim about the")
+    add("merchant, and scoring it as one would be meaningless.")
+    add("")
+    rule_rows = []
+    for label, frame in (("A — calibration", region_a), ("B — development", dev),
+                         ("C — test", test_v2)):
+        if "contactless_limit_exceeded" not in frame.columns:
+            continue
+        violations = int((frame["contactless_limit_exceeded"] == 1).sum())
+        statistical = int((frame["is_anomaly_statistical"] == 1).sum())
+        both = int(((frame["contactless_limit_exceeded"] == 1)
+                    & (frame["is_anomaly_statistical"] == 1)).sum())
+        rule_rows.append({
+            "region": label,
+            "rows": len(frame),
+            "statistical alerts": statistical,
+            "rule violations": violations,
+            "both": both,
+            "operational total": int((frame["is_anomaly_pred"] == 1).sum()),
+            "rule rate": f"{100 * violations / len(frame):.1f}%",
+        })
+    if rule_rows:
+        add(md_table(pd.DataFrame(rule_rows)))
+        add("")
+        add("These are counts of rule violations, not findings. A violation says a")
+        add("contactless transaction exceeded the permitted amount; it says nothing about")
+        add("whether the merchant-day was operationally abnormal. On the labelled")
+        add("training data the rule and the official labels are close to uncorrelated:")
+        add("of 1,031 flagged training merchant-days, 1,018 carry `is_anomaly = 0`.")
+        add("That disagreement is reported, not resolved -- it is evidence about the")
+        add("limit's fit to this dataset, not evidence about the detector.")
+        add("")
+
     add("## 6. Every miss and every false positive in region B")
     add("")
     add("Nothing is omitted here.")
@@ -458,12 +503,12 @@ def main():
     for alpha in [0.02, 0.01, 0.0075, 0.005, 0.003, 0.002]:
         thr = C.fit_thresholds(region_a, alert_budget=alpha)
         scored = C.apply_scores(dev, thr)
-        flag = (scored["is_anomaly_pred"] == 1).to_numpy()
+        flag = (scored["is_anomaly_statistical"] == 1).to_numpy()
         conf = confusion(y_dev, flag)
         a_scored = C.apply_scores(region_a, thr)
         alpha_rows.append({
             "alpha": alpha,
-            "region-A rate": f"{100 * (a_scored['is_anomaly_pred'] == 1).mean():.2f}%",
+            "region-A rate": f"{100 * (a_scored['is_anomaly_statistical'] == 1).mean():.2f}%",
             "TP": conf["tp"], "FP": conf["fp"],
             "precision": f"{conf['precision']:.3f}", "recall": f"{conf['recall']:.3f}",
             "F1": f"{conf['f1']:.3f}",
@@ -495,13 +540,13 @@ def main():
             thr = C.fit_thresholds(a_stats)
             d_scored = C.apply_scores(d_stats, thr)
             a_scored = C.apply_scores(a_stats, thr)
-            flag = (d_scored["is_anomaly_pred"] == 1).to_numpy()
+            flag = (d_scored["is_anomaly_statistical"] == 1).to_numpy()
             conf = confusion(y_dev, flag)
             episodes = episode_metrics(d_stats.assign(flag=flag), "flag")
             delays = episodes.loc[episodes["detected"], "delay_days"].dropna()
             window_rows.append({
                 "window (days)": window,
-                "region-A rate": f"{100 * (a_scored['is_anomaly_pred'] == 1).mean():.2f}%",
+                "region-A rate": f"{100 * (a_scored['is_anomaly_statistical'] == 1).mean():.2f}%",
                 "DROP recall": f"{int((flag & (dev['anomaly_type'] == 'DROP_VOLUME').to_numpy()).sum())}/11",
                 "TP": conf["tp"], "FP": conf["fp"],
                 "episodes": f"{int(episodes['detected'].sum())}/7",
@@ -532,7 +577,7 @@ def main():
         a_stats = D.compute_detector_statistics(region_a, phi)
         d_stats = D.compute_detector_statistics(dev, phi)
         thr = C.fit_thresholds(a_stats)
-        flag = (C.apply_scores(d_stats, thr)["is_anomaly_pred"] == 1).to_numpy()
+        flag = (C.apply_scores(d_stats, thr)["is_anomaly_statistical"] == 1).to_numpy()
         conf = confusion(y_dev, flag)
         phi_rows.append({
             "phi (variance/mean)": f"{phi:.4f}" + (" (measured)" if abs(phi - dispersion) < 1e-9 else ""),
@@ -593,7 +638,7 @@ def main():
     if unseen:
         new_rows = test_v2[test_v2["merchant_id"].isin(unseen)][
             ["merchant_id", "date", "monitoring_state", "transaction_count", "ref_count",
-             "anomaly_score", "is_anomaly_pred"]].copy()
+             "anomaly_score", "is_anomaly_statistical"]].copy()
         new_rows.columns = ["merchant", "date", "state", "count", "reference", "score", "flagged"]
         add(md_table(new_rows))
         add("")
@@ -689,14 +734,14 @@ def main():
     # ---- 10. test period, descriptive only ------------------------------
     add("## 10. Test period (region C) — descriptive only, no labels exist")
     add("")
-    flagged_test = test_v2[test_v2["is_anomaly_pred"] == 1]
+    flagged_test = test_v2[test_v2["is_anomaly_statistical"] == 1]
     add(f"{len(flagged_test)} of {len(test_v2)} test merchant-days are flagged "
         f"({100 * len(flagged_test) / len(test_v2):.1f}%), against a calibrated region-A rate of "
-        f"{100 * (region_a['is_anomaly_pred'] == 1).mean():.2f}%. That gap needs explaining, so:")
+        f"{100 * (region_a['is_anomaly_statistical'] == 1).mean():.2f}%. That gap needs explaining, so:")
     add("")
     by_date = test_v2.groupby("date").apply(
         lambda g: pd.Series({
-            "flagged": int((g["is_anomaly_pred"] == 1).sum()),
+            "flagged": int((g["is_anomaly_statistical"] == 1).sum()),
             "declined": int(pd.to_numeric(g["declined_count"], errors="coerce").sum()),
             "transactions": int(pd.to_numeric(g["transaction_count"], errors="coerce").sum()),
         }), include_groups=False)

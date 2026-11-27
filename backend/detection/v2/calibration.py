@@ -147,9 +147,25 @@ def apply_scores(df, thresholds):
     # The prediction is deliberately NOT written to `is_anomaly`: in the
     # training frame that column is the ground-truth label, and overwriting it
     # would make an evaluation silently compare predictions against themselves.
-    out["is_anomaly_pred"] = (out["anomaly_score"] >= ALERT_SCORE).astype(int)
+    #
+    # Two prediction columns are written, and the distinction is load-bearing:
+    #
+    #   is_anomaly_statistical  the statistical decision alone -- a calibrated
+    #                           threshold on anomaly_score, then the two
+    #                           suppression gates. THIS is the column every
+    #                           statistical metric must be measured on.
+    #   is_anomaly_pred         the operational decision: statistical OR a
+    #                           mandatory business-rule violation.
+    #
+    # Folding the business rule into a single column would corrupt every
+    # statistical metric computed from it. Measured on this data: development
+    # precision falls from 0.875 to 0.162 and F1 from 0.889 to 0.276, and the
+    # region-A alert rate reads 54.66% against a 0.5% calibration budget --
+    # not because detection changed, but because a mandated-limit breach is
+    # not a statistical prediction and must not be scored as one.
+    out["is_anomaly_statistical"] = (out["anomaly_score"] >= ALERT_SCORE).astype(int)
     # Defensive: a row that was never assessed must never be flagged.
-    out.loc[out["monitoring_state"] == "not_monitored", "is_anomaly_pred"] = 0
+    out.loc[out["monitoring_state"] == "not_monitored", "is_anomaly_statistical"] = 0
 
     # A `low_confidence` row carries a score for context but never raises an
     # alert. A cross-merchant reference describes the *category*, not the
@@ -161,7 +177,11 @@ def apply_scores(df, thresholds):
     # "never flag a merchant simply because it is new" rule being broken
     # (docs/evaluation_protocol.md section 5). The detector declines to decide
     # and says so through the monitoring state instead.
-    out.loc[out["monitoring_state"] == "low_confidence", "is_anomaly_pred"] = 0
+    out.loc[out["monitoring_state"] == "low_confidence", "is_anomaly_statistical"] = 0
+
+    # The operational decision starts as the statistical one and is only ever
+    # widened below, never narrowed.
+    out["is_anomaly_pred"] = out["is_anomaly_statistical"]
 
     # ---- mandatory business rules -------------------------------------------
     # Applied last, deliberately. Everything above is statistical: a calibrated
@@ -174,7 +194,8 @@ def apply_scores(df, thresholds):
     # computed from it -- in order to express something that is not a
     # probability. The consequence is that `is_anomaly_pred` and
     # `anomaly_score` are no longer equivalent: a row can be flagged with a low
-    # score. Consumers must read the flag, not threshold the score.
+    # score. Consumers must read the flag, not threshold the score -- and
+    # anything measuring detection quality must read `is_anomaly_statistical`.
     if "contactless_limit_exceeded" in out.columns:
         rule_hit = out["contactless_limit_exceeded"].to_numpy() == 1
         out.loc[rule_hit, "is_anomaly_pred"] = 1

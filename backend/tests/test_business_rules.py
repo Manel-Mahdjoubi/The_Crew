@@ -264,6 +264,91 @@ def test_a_real_statistical_alert_keeps_its_own_attribution():
     assert float(result["anomaly_score"].iloc[0]) >= C.ALERT_SCORE
 
 
+def test_statistical_and_operational_predictions_are_separate_columns():
+    """
+    The separation that keeps every statistical metric meaningful. Folding the
+    rule into one column drops development precision from 0.875 to 0.162 and
+    reads a region-A alert rate of 54.66% against a 0.5% budget.
+    """
+    thresholds = {name: (3.0, "declared") for name in C.DETECTOR_NAMES}
+    # a rule violation with no statistical signal at all
+    result = C.apply_scores(_scored_row("monitored", 0.0, rule_flag=1), thresholds)
+    assert int(result["is_anomaly_statistical"].iloc[0]) == 0, \
+        "a mandated breach must never count as a statistical detection"
+    assert int(result["is_anomaly_pred"].iloc[0]) == 1, \
+        "but it must still raise the operational flag"
+
+
+def test_operational_flag_is_statistical_or_rule_and_never_narrower():
+    """The operational flag only ever widens the statistical one."""
+    thresholds = {name: (3.0, "declared") for name in C.DETECTOR_NAMES}
+    for statistic in (0.0, 30.0):
+        for rule_flag in (0, 1):
+            result = C.apply_scores(
+                _scored_row("monitored", statistic, rule_flag=rule_flag), thresholds)
+            statistical = int(result["is_anomaly_statistical"].iloc[0])
+            operational = int(result["is_anomaly_pred"].iloc[0])
+            assert operational == (statistical or rule_flag)
+            # never narrower: a statistical alert is always an operational alert
+            assert not (statistical == 1 and operational == 0)
+
+
+def test_evaluation_measures_statistical_predictions_only():
+    """
+    Every metric in evaluate.py must read is_anomaly_statistical. A single
+    reference to is_anomaly_pred there would silently fold business-rule
+    violations into precision, recall, F1 and the alert-rate budget.
+    """
+    source = (V2 / "evaluate.py").read_text(encoding="utf-8")
+    code = [line for line in source.splitlines()
+            if not line.lstrip().startswith("#") and "add(" not in line]
+
+    # The operational flag may be read, but only where the line says so --
+    # which keeps it out of every metric by construction.
+    unlabelled = [line.strip() for line in code
+                  if "is_anomaly_pred" in line and "operational" not in line]
+    assert not unlabelled, (
+        "evaluate.py reads the operational flag without labelling it operational; "
+        "statistical metrics must use is_anomaly_statistical: " + str(unlabelled))
+    assert any("is_anomaly_statistical" in line for line in code)
+
+
+@needs_data
+def test_detection_source_distinguishes_every_flagged_row():
+    """A consumer must never have to infer why a row was flagged."""
+    anomalies = pd.read_csv(ROOT / "outputs" / "v2" / "anomalies.csv",
+                            dtype={"merchant_id": str, "date": str})
+    flagged = anomalies[anomalies["is_anomaly"] == 1]
+    assert (flagged["detection_source"] != "").all()
+    assert set(flagged["detection_source"]) <= {
+        "statistical", "business_rule", "statistical+business_rule"}
+    # the source must agree with the two underlying columns, every row
+    statistical = flagged["is_anomaly_statistical"] == 1
+    rule = flagged["contactless_limit_exceeded"] == 1
+    assert (flagged.loc[statistical & rule, "detection_source"]
+            == "statistical+business_rule").all()
+    assert (flagged.loc[statistical & ~rule, "detection_source"] == "statistical").all()
+    assert (flagged.loc[~statistical & rule, "detection_source"] == "business_rule").all()
+    # an unflagged row names no source
+    unflagged = anomalies[anomalies["is_anomaly"] == 0]
+    assert unflagged["detection_source"].fillna("").eq("").all()
+
+
+@needs_data
+def test_statistical_alert_count_is_unchanged_by_the_rule():
+    """
+    The rule must only ever add. The 69 statistical test-period alerts that
+    predate it must all still be statistical alerts.
+    """
+    anomalies = pd.read_csv(ROOT / "outputs" / "v2" / "anomalies.csv",
+                            dtype={"merchant_id": str, "date": str})
+    test_rows = anomalies[anomalies["split"] == "test"]
+    assert int((test_rows["is_anomaly_statistical"] == 1).sum()) == 69
+    # and every one of them is at or above the alert score
+    statistical = test_rows[test_rows["is_anomaly_statistical"] == 1]
+    assert (statistical["anomaly_score"] >= C.ALERT_SCORE).all()
+
+
 def test_rule_is_not_a_calibrated_detector():
     """
     The rule must not be a member of DETECTOR_NAMES: that list drives threshold

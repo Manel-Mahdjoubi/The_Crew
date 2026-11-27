@@ -36,13 +36,13 @@ re-run and its figures could not be checked.
 |---|---|---|---|
 | Code available to re-run | yes | NO | yes |
 | TP | 18 | 26 | 28 |
-| FP | 3 | 0 | 4 |
+| FP | 1 | 0 | 4 |
 | FN | 13 | 5 | 3 |
-| TN | 246 | 249 | 245 |
-| Precision | 0.857 | 1.000 | 0.875 |
+| TN | 248 | 249 | 245 |
+| Precision | 0.947 | 1.000 | 0.875 |
 | Recall | 0.581 | 0.839 | 0.903 |
-| F1 | 0.692 | 0.912 | 0.889 |
-| Average precision | 0.699 | 0.939 | 0.947 |
+| F1 | 0.720 | 0.912 | 0.889 |
+| Average precision | 0.699 | 0.939 | 0.948 |
 | Tuning parameters | threshold chosen by max F1 on region B | threshold 95, reported as a flat 94-99 optimum | one: alpha=0.005, from an operational target |
 | Isolation Forest role | can alert (percentile-normalised) | reported corroboration-only | ranking only, cannot alert |
 
@@ -52,7 +52,7 @@ The original's statistical baseline *alone* (no forest) scores TP=16, FP=0, prec
 
 | version | precision | precision 95% CI | recall | recall 95% CI |
 |---|---|---|---|---|
-| Original (hybrid) | 0.857 | [0.654, 0.950] | 0.581 | [0.408, 0.736] |
+| Original (hybrid) | 0.947 | [0.754, 0.991] | 0.581 | [0.408, 0.736] |
 | Rebuild | 0.875 | [0.719, 0.950] | 0.903 | [0.751, 0.967] |
 
 These are Wilson intervals and describe **sampling variability only**. They do not
@@ -118,6 +118,35 @@ unlabelled events: MER-7422 on 2026-09-09 recorded 6 transactions against a
 reference of 19.5 (lower-tail p ≈ 3.6 × 10⁻⁴) and is labelled NORMAL. Some of what
 is counted as a false alert there may be a genuine, simply unlabelled, deviation.
 
+## 5b. Mandatory business rules — counted separately, never scored
+
+The contactless limit is **not** a statistical detector and no metric above
+includes it. Every precision, recall, F1, average-precision and alert-rate
+figure in this report is measured on `is_anomaly_statistical`, the statistical
+decision alone. The operational flag published in the submission,
+`is_anomaly`, is the OR of that and a business-rule violation.
+
+Why the separation is enforced rather than merely documented: folding the rule
+into one column drops development precision from 0.875 to 0.162 and F1 from
+0.889 to 0.276, and reads a region-A alert rate of 54.66% against a 0.5%
+calibration budget -- not because detection changed, but because a breach of a
+mandated limit is a matter of fact, not a probabilistic claim about the
+merchant, and scoring it as one would be meaningless.
+
+| region | rows | statistical alerts | rule violations | both | operational total | rule rate |
+|---|---|---|---|---|---|---|
+| A — calibration | 1610 | 28 | 869 | 17 | 880 | 54.0% |
+| B — development | 280 | 32 | 162 | 15 | 179 | 57.9% |
+| C — test | 711 | 69 | 371 | 28 | 412 | 52.2% |
+
+These are counts of rule violations, not findings. A violation says a
+contactless transaction exceeded the permitted amount; it says nothing about
+whether the merchant-day was operationally abnormal. On the labelled
+training data the rule and the official labels are close to uncorrelated:
+of 1,031 flagged training merchant-days, 1,018 carry `is_anomaly = 0`.
+That disagreement is reported, not resolved -- it is evidence about the
+limit's fit to this dataset, not evidence about the detector.
+
 ## 6. Every miss and every false positive in region B
 
 Nothing is omitted here.
@@ -162,7 +191,7 @@ the conclusions, and which are fragile. A fragile decision is a warning, not a r
 | alpha | region-A rate | TP | FP | precision | recall | F1 | DROP |
 |---|---|---|---|---|---|---|---|
 | 0.020 | 6.58% | 28 | 14 | 0.667 | 0.903 | 0.767 | 8/11 |
-| 0.010 | 3.35% | 28 | 7 | 0.800 | 0.903 | 0.848 | 8/11 |
+| 0.010 | 3.42% | 28 | 7 | 0.800 | 0.903 | 0.848 | 8/11 |
 | 0.007 | 2.67% | 28 | 5 | 0.848 | 0.903 | 0.875 | 8/11 |
 | 0.005 | 1.74% | 28 | 4 | 0.875 | 0.903 | 0.889 | 8/11 |
 | 0.003 | 1.24% | 28 | 2 | 0.933 | 0.903 | 0.918 | 8/11 |
@@ -309,12 +338,12 @@ Labelled anomalies they miss: 3.
 
 | group | n | median tail ratio | max tail ratio | above its own tail (ratio > 1) |
 |---|---|---|---|---|
-| labelled anomalies the detectors caught | 28 | 0.832 | 1.045 | 6 |
-| labelled anomalies the detectors missed | 3 | 0.626 | 0.824 | 0 |
-| true negatives | 245 | 0.671 | 1.100 | 3 |
-| false positives | 4 | 0.829 | 0.909 | 0 |
+| labelled anomalies the detectors caught | 28 | 0.840 | 1.051 | 6 |
+| labelled anomalies the detectors missed | 3 | 0.632 | 0.833 | 0 |
+| true negatives | 245 | 0.674 | 1.110 | 3 |
+| false positives | 4 | 0.830 | 0.921 | 0 |
 
-The three labelled days the statistical detectors miss have forest tail ratios of 0.824, 0.618, 0.626. None of them exceeds 1, so the forest would not have recovered any of them even at its own alert-budget threshold.
+The three labelled days the statistical detectors miss have forest tail ratios of 0.833, 0.621, 0.632. None of them exceeds 1, so the forest would not have recovered any of them even at its own alert-budget threshold.
 
 Put the other way round: if the forest were allowed to alert at its own alert-budget threshold, it would add 0 true positives and 3 false ones. It does rank labelled anomalies above ordinary days on average (median tail ratio 0.832 against 0.671), so it is not worthless as a ranking signal — it simply cannot carry a decision threshold.
 
@@ -361,7 +390,7 @@ alert score            = 95.0
 
 S1_drop          threshold=  2.457  source=calibration_quantile_0.9950
 S2_surge         threshold=  2.070  source=calibration_quantile_0.9950
-S2_amount        threshold=  3.776  source=calibration_quantile_0.9950
+S2_amount        threshold=  3.864  source=calibration_quantile_0.9950
 S3_declined      threshold=  1.804  source=calibration_quantile_0.9950
 S4_interruption  threshold=  3.000  source=declared_statistic_degenerate_on_calibration
 ```

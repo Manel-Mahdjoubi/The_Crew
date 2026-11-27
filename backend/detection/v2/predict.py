@@ -60,6 +60,8 @@ ANOMALIES_COLUMNS = [
     "explanation", "if_raw_score", "if_tail_ratio",
     # mandatory business rule, reported separately from the statistical signals
     "contactless_limit_exceeded", "contactless_max_amount", "contactless_rule_state",
+    # how this row came to be flagged, so a consumer never has to guess
+    "is_anomaly_statistical", "detection_source",
 ]
 
 
@@ -155,6 +157,33 @@ def prepare(train_md=None, test_md=None):
     return train_scored, test_scored, thresholds, dispersion
 
 
+#: Values of the `detection_source` column.
+SOURCE_NONE = ""
+SOURCE_STATISTICAL = "statistical"
+SOURCE_BUSINESS_RULE = "business_rule"
+SOURCE_BOTH = "statistical+business_rule"
+
+
+def detection_source(row):
+    """
+    Why this row is flagged, kept explicit so no consumer has to infer it.
+
+    A statistical alert and a mandated-limit breach are different kinds of
+    claim: the first is a probabilistic statement about the merchant's own
+    behaviour, the second a matter of fact about a transaction. Anything
+    measuring detection quality must count only `statistical`.
+    """
+    statistical = bool(row["is_anomaly_statistical"])
+    rule = bool(row.get("contactless_limit_exceeded", 0))
+    if statistical and rule:
+        return SOURCE_BOTH
+    if statistical:
+        return SOURCE_STATISTICAL
+    if rule:
+        return SOURCE_BUSINESS_RULE
+    return SOURCE_NONE
+
+
 def build_anomalies_table(scored, split_name):
     rows = []
     for _, row in scored.iterrows():
@@ -174,6 +203,8 @@ def build_anomalies_table(scored, split_name):
             "anomaly_type": E.anomaly_type_for(row, detector),
             "if_raw_score": row["if_raw_score"],
             "if_tail_ratio": row["if_tail_ratio"],
+            "is_anomaly_statistical": int(row["is_anomaly_statistical"]),
+            "detection_source": detection_source(row),
             "contactless_limit_exceeded": int(row["contactless_limit_exceeded"]),
             "contactless_max_amount": row["contactless_max_amount"],
             "contactless_rule_state": row["contactless_rule_state"],
