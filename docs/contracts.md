@@ -368,18 +368,19 @@ top incidents in the table below). They will follow the steps in
 | `GET /api/anomalies/{merchant_id}/{date}` | One anomaly with its full evidence and explanation |
 | `GET /api/incidents` | Rows of `outputs/incidents.csv` joined with `outputs/incident_priority.csv` on `incident_id`, ordered by `priority_rank` |
 | `GET /api/incidents/{incident_id}` | One incident with its members and each member's anomaly row |
-| `GET /api/forecast` | Rows of `outputs/forecast_network.csv`, plus `outputs/forecast_summary.json` as `model` |
-| `GET /api/forecast/merchants` | Rows of `outputs/forecasts.csv` (filterable by `merchant_id`, `category`, `alerts` non-empty) |
-| `GET /api/forecast/backtest` | Rows of `outputs/forecast_backtest.csv`, to show the forecast's measured accuracy |
+| `GET /api/forecast` | E1, implemented: `available`, `origin`, `horizon_days`, `method`, `network` (rows of `outputs/forecast_network.csv`), `model` (from `outputs/forecast_summary.json`), `merchants_with_alerts`, `alert_counts`, `note` |
+| `GET /api/forecast/merchants` | E1, implemented: one entry per merchant: `merchant_id`, `merchant_category`, `history_days`, `normal_days`, `expected_transactions_7d`, `expected_amount_7d` (sums of the daily expected values; daily intervals are not summed), `alerts` (codes), `alert_message`, `days` (its 7 rows of `outputs/forecasts.csv`). Filters: `merchant_id`, `category`, `alert`; `sort_by`, `order` |
+| `GET /api/forecast/merchants/{merchant_id}` | E1, implemented: one merchant's entry; **404** if unknown or not forecast |
+| `GET /api/forecast/backtest` | E1, implemented: rows of `outputs/forecast_backtest.csv` (filters `scope`, `subset`, `horizon` default `all`, `method`) plus `chosen_method`, `selection_rule`, `backtest_origins` |
 
 ### Response conventions
 
 - Field names match the CSV column names in §1–§4c (snake_case).
 - Lists are returned as `{"items": [...], "total": <int>}`.
 - Errors are returned as `{"detail": "<message>"}` with HTTP 400 (bad filter) or 404 (unknown ID).
-- Before `outputs/` files exist, anomaly and incident endpoints return empty lists, never invented data.
+- Before `outputs/` files exist, anomaly, incident and forecast endpoints return empty lists, never invented data.
 
-## 6. Forecast files (extension E1) — PROPOSED
+## 6. Forecast files (extension E1) — IMPLEMENTED, awaiting team agreement
 
 **Owner:** innovation team, E1 (`backend/forecast/forecast.py`).
 **Read by:** backend.
@@ -422,15 +423,23 @@ busiest observed day), `holiday_unmodelled`.
 
 ### `outputs/forecast_summary.json`
 
-Chosen method, selection rule, weekday factors, holiday factor, network
-dispersion, number of merchant-days excluded from "normal", and whether the
-detector output (`outputs/anomalies.csv`) was used.
+`origin`, `horizon_days`, `chosen_method`, `selection_rule`, `backtest_origins`,
+`detector_output_available` (the file was found and compared),
+`detector_flags_used` (the chosen method keeps flagged days out of
+"normal"), `detector_flagged_days`, `candidate_wape_normal_days` (every
+candidate's backtest WAPE), `ml_alternative` (the gradient-boosting
+settings), `weekday_factors`, `holiday_factor`, `holiday_days_seen`,
+`network_dispersion`, `prior_weight_days`, `unusual_tail_probability`,
+`excluded_merchant_days` and `amount_ratio_q10_q90`.
 
 ### Dependency on the anomaly detector
 
 Optional. If `outputs/anomalies.csv` exists with `merchant_id, date,
-is_anomaly`, days with `is_anomaly = 1` are kept out of the history the
-forecast learns from. Without it, a built-in robust filter does this job.
+is_anomaly`, the backtest compares the forecast with and without its flagged
+days kept out of "normal", and the selection rule decides (D-034). Training
+labels and a built-in robust filter are always used. The current choice and
+its evidence are in `forecast_summary.json` and
+[forecast_evaluation.md](forecast_evaluation.md).
 
 ---
 
@@ -442,5 +451,6 @@ forecast learns from. Without it, a built-in robust filter does this job.
 | 1.1 (proposed) | 2026-11-27 | Added §6 forecast files (E1) and three forecast endpoints in §5. |
 | 1.2 | 2026-11-27 | §5: data endpoints implemented. `/api/dashboard` also returns `previous_period`; `/api/merchants` accepts `sort_by`, `order`; `/api/transactions` accepts `status`, `order`. |
 | 1.3 | 2026-11-27 | §4: the 23 E4 columns of `incidents.csv` documented as implemented (shared and single-merchant incidents, evidence scope and reference method); E3 columns moved to §4.5, still proposed. New §4b: `incident_members.csv` (6 columns, seed/supporting roles). Awaiting team agreement. |
+| 1.5 | 2026-11-27 | §6 implemented: summary keys listed, detector use decided by the backtest. §5: the four `/api/forecast*` endpoints implemented with their response shapes. Awaiting team agreement. |
 | 1.4 | 2026-11-27 | New §4c: E3 output `incident_priority.csv` (18 columns: status, recovery, estimate, four components, priority, rank, owner, action, reasons). §4.5 now points to it: E3 columns are not added to `incidents.csv`. Awaiting team agreement. |
 | 1.5 | 2026-11-27 | §5: incident endpoints implemented (`/api/incidents`, `/api/incidents/{incident_id}`), serving the existing §4, §4b and §4c files unchanged. No output schema changed. |

@@ -29,6 +29,10 @@ uvicorn backend.api.main:app --reload --reload-dir backend   # from the reposito
 | `GET /api/anomalies/{merchant_id}/{date}` | One scored merchant-day (flagged or not) with its evidence and explanation; **404** if the merchant or the day is unknown |
 | `GET /api/incidents` | Paged **incident queue**: E4's `incidents.csv` joined with E3's `incident_priority.csv` on `incident_id` (exact column names). By default the test split in `priority_rank` order. Filters: `split` (`test`/`train`/`all`), `status`, `scope`, `incident_type`, `min_priority`, `merchant_id` (incidents that include it), `start_date`/`end_date` (incidents overlapping the period); `sort_by` (`priority_rank`, `priority_score`, `start_date`), `order`, `limit`, `offset` |
 | `GET /api/incidents/{incident_id}` | One incident (same fields) plus its `members` from `incident_members.csv`, each with the model's row from `anomalies.csv` (criticality, type, indicator, evidence, explanation); **404** if unknown |
+| `GET /api/forecast` | **7-day forecast (E1)**: the network's expected transactions per day with 80%/95% ranges, value and alerts (`forecast_network.csv`), the model info and the number of merchants per alert |
+| `GET /api/forecast/merchants` | One entry per merchant: its 7 forecast days (`forecasts.csv`), 7-day expected totals and alert codes. Filters: `merchant_id`, `category`, `alert`; `sort_by`, `order` |
+| `GET /api/forecast/merchants/{merchant_id}` | One merchant's forecast; **404** if unknown |
+| `GET /api/forecast/backtest` | Measured accuracy of every forecast method (`forecast_backtest.csv`); filters `scope`, `subset`, `horizon`, `method` |
 
 Common filters, validated the same way everywhere: `merchant_id`,
 `start_date`, `end_date` (inclusive, `YYYY-MM-DD`), `category`, `channel`.
@@ -60,7 +64,9 @@ detail returns 404. If only some exist, or any is invalid, both return
 **500** with the reason. A member's anomaly fields are `null` when
 `anomalies.csv` does not exist yet.
 
-**Not connected yet:** the forecast; see "Adding a model output" below.
+All model outputs are connected: anomalies, incidents and the forecast. Each
+has its own loader in `outputs/`, schemas file and route module (see "Adding
+a model output" below).
 
 ## Structure
 

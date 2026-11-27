@@ -89,8 +89,8 @@ uvicorn backend.api.main:app --reload --reload-dir backend
 Then open http://127.0.0.1:8000/docs to try every endpoint. The API serves
 the cleaned data (dashboard, merchants, transactions, filters), the
 anomaly detector's predictions (`/api/anomalies`) and the incident queue
-with E3 priorities (`/api/incidents`). The forecast is not built; see
-[backend/api/README.md](backend/api/README.md).
+with E3 priorities (`/api/incidents`), and the 7-day activity forecast of
+E1 (`/api/forecast`). See [backend/api/README.md](backend/api/README.md).
 
 ## 6. Start the frontend
 
