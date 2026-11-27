@@ -2,8 +2,10 @@
 
 **Branch:** `feature/model-improvements`
 **Base:** `b411bc7` (`feature/model-rebuild`, identical in code to the audited `a8b95b3`)
-**Status:** 3 implementation stages complete, 1 data refresh verified. Stages 3–10 not started.
-**Test suite:** 74 collected, 73 passed, 1 skipped.
+**Status:** Stages 1–3 of the approved order complete, plus the contactless rule
+and the statistical/business-rule separation. 1 data refresh verified. Stages
+4–10 not started.
+**Test suite:** 86 collected, 85 passed, 1 skipped.
 
 This report covers only what has been implemented. Nothing in it is a performance
 claim: no labelled data exists for the test period, and no independent evaluation
@@ -23,6 +25,9 @@ data files, and the original outputs are untouched.
 | `dce37a1` | Data refresh: negative amounts → absolute values | 6 × `data/processed/`, 2 × `outputs/v2/` |
 | `2fb57f5` | Contactless limit rule | `business_rules.py` (new), `calibration.py`, `narrative.py`, `predict.py`, `test_business_rules.py` (new), `test_detection_v2.py` |
 | `b644381` | D3 label-shaped columns | `predict.py`, `test_detection_v2.py` |
+| `66f9b14` | This report | `docs/implementation_report.md` |
+| `57b87d1` | Statistical vs business-rule separation | `calibration.py`, `evaluate.py`, `predict.py`, `test_business_rules.py` |
+| `6d9e2c9` | Leakage tests T1–T6 | `test_leakage_v2.py` (new) |
 
 ### Exact locations
 
@@ -31,7 +36,8 @@ data files, and the original outputs are untouched.
 | File | Lines | Purpose |
 |---|---:|---|
 | `backend/detection/v2/business_rules.py` | 181 | The contactless limit rule: constant, evaluation, merchant-day attachment, violation reporting |
-| `backend/tests/test_business_rules.py` | 332 | 29 tests for the rule |
+| `backend/tests/test_business_rules.py` | 417 | 34 tests for the rule and the separation |
+| `backend/tests/test_leakage_v2.py` | 289 | 7 leakage perturbation tests, T1–T6 plus a harness self-check |
 
 **Modified source**
 
@@ -57,6 +63,10 @@ data files, and the original outputs are untouched.
 | File | Change |
 |---|---|
 | `test_detection_v2.py` | 3 row-order tests, 2 label-independence tests added; 4 existing invariants rewritten (see §5) |
+| `calibration.py` | 147–168 | `is_anomaly_statistical` written separately from `is_anomaly_pred` |
+| `evaluate.py` | 11 references | All statistical metrics switched to `is_anomaly_statistical` |
+| `evaluate.py` | new section 5b | Business-rule violations counted separately |
+| `predict.py` | `detection_source()` | Why each row was flagged, made explicit |
 
 ---
 
@@ -364,6 +374,156 @@ is not part of any contract and no consumer depends on it.
 
 ---
 
+## 6b. Statistical detection separated from business-rule detection
+
+### The problem, measured
+
+The contactless rule initially set `is_anomaly_pred`, which every statistical
+metric in `evaluate.py` read (`evaluate.py:200` feeds it directly into the
+confusion matrix). 162 of the 280 development rows breach the limit, so the
+published metrics were contaminated:
+
+| Metric | Statistical only | Rule folded in |
+|---|---:|---:|
+| Development precision | 0.875 | **0.162** |
+| Development recall | 0.9032 | 0.9355 |
+| Development F1 | 0.889 | **0.276** |
+| Region-A alert rate | 1.74% | **54.66%** |
+
+The α budget is 0.5%, so the contaminated alert rate made the calibration
+target unreadable. Detection had not changed at all: a mandated-limit breach is
+a matter of fact about a transaction, not a probabilistic claim about a
+merchant, and scoring it as one is meaningless.
+
+### The separation
+
+`calibration.apply_scores` now writes two columns:
+
+| Column | Meaning |
+|---|---|
+| `is_anomaly_statistical` | The statistical decision alone — calibrated threshold on `anomaly_score`, then the `not_monitored` and `low_confidence` gates. **Every statistical metric reads this.** |
+| `is_anomaly_pred` | The operational decision: statistical OR business-rule violation. Only ever widens the statistical flag, never narrows it. |
+
+`anomaly_score` is untouched and keeps its original meaning: purely the
+calibrated statistical quantity. `is_anomaly_statistical == 1` still implies
+`anomaly_score >= 95`.
+
+### Downstream consumers audited
+
+| Consumer | Status |
+|---|---|
+| `evaluate.py` — precision, recall, F1, AP, episode metrics, detection delay, alert-rate budget, all sensitivity tables | All 11 references switched to `is_anomaly_statistical` |
+| `outputs/v2/anomalies.csv` | Gained `is_anomaly_statistical` and `detection_source` |
+| `outputs/v2/y_pred_anomalies.csv` | Contract unchanged at 4 columns; its `is_anomaly` remains the operational flag, since a mandated violation is a mandated anomaly |
+| `backend/api/`, `backend/incidents/`, `frontend/` | README-only stubs on this branch — nothing to change |
+| Cross-merchant correlation, prioritisation (other branches) | Not present in this checkout; the new columns are what they need. **See the consumer note below.** |
+
+**Metrics verified restored** after the separation: precision 0.875, recall
+0.903, F1 0.889, AP 0.948, region-A rate 1.74%, 69 test alerts — every figure
+identical to its pre-rule value.
+
+### `detection_source`
+
+Every flagged row states why it was flagged, so no consumer has to infer it:
+
+| `detection_source` | test-split rows |
+|---|---:|
+| `statistical` | 41 |
+| `business_rule` | 343 |
+| `statistical+business_rule` | 28 |
+| *(empty — not flagged)* | 299 |
+
+New report section 5b in `docs/rebuild_evaluation_report.md` counts rule
+violations per region separately and states explicitly that no metric includes
+them.
+
+### Note for downstream consumers
+
+- To measure **detection quality**, read `is_anomaly_statistical`.
+- To decide **what an operator sees**, read `is_anomaly_pred` (or `is_anomaly`
+  in the submission).
+- **Never threshold `anomaly_score` to reconstruct the flag.** A row can be
+  flagged with a score of 26.
+- Business-rule violations must not be counted in any precision, recall or F1
+  figure.
+
+Five tests lock this, including a static check that `evaluate.py` cannot read
+the operational flag on a line that does not declare itself operational.
+
+---
+
+## 6c. Leakage perturbation tests T1–T6
+
+### What was missing, confirmed before writing anything
+
+| ID | Status before | Evidence |
+|---|---|---|
+| T1–T5 | **Missing entirely** | No T-numbered code anywhere in the repository; `grep` for `invert` and `perturb` across all `*.py` returned nothing. The only tampering code, `test_detection_v2.py:165`, corrupts the last **training** day and is a different test. |
+| T6 | **Present** | `test_detection_v2.test_predictions_are_identical_without_any_label_column`, added in the D3 stage. Preserved, and re-asserted through the shared harness. |
+
+The six experiments were described in
+`docs/official_requirements_compliance_audit.md:164-169` and reported as
+passing, but the harness ran in a scratch directory and was never committed —
+so five of the six could not be re-run by anyone.
+
+### Implemented
+
+`backend/tests/test_leakage_v2.py`, 7 tests:
+
+| ID | Experiment | Required inert |
+|---|---|---|
+| T1 | Tamper the last test day | all train + all earlier test rows |
+| T2 | Tamper the late test period | all train + all earlier test rows |
+| T3 | Tamper the **entire** test period | all 1,890 train rows |
+| T4 | Tamper region B | all region-A rows, φ and all five thresholds |
+| T5 | Invert **every** training label | all 2,601 rows, φ and thresholds |
+| T6 | Delete the label columns | pipeline runs, output identical |
+| — | Harness self-check | the tampering really perturbs the tampered rows |
+
+Inert set: `ref_count`, all five detector statistics, `anomaly_score`,
+`is_anomaly_statistical` and `if_raw_score`, compared exactly with NaN matching
+NaN. `is_anomaly_statistical` rather than `is_anomaly_pred`, because the
+operational flag also carries business-rule violations, which are read per row
+from the transaction files and are not part of the leakage question.
+
+Region B and the T2 cut-off are derived from the data — training rows after
+`CALIBRATION_END`, and the last third of the test dates — rather than written
+as date literals, so the tests survive a boundary move.
+
+### Verified to have teeth, not assumed
+
+Two deliberate leaks were injected and reverted:
+
+**Temporal leak** — `shift(1)` → `shift(-1)` in `references._past_roll`, pulling
+tomorrow into today's reference:
+
+```
+T4 region A: future or label information reached rows that must not depend on it:
+ref_count (10 rows), anomaly_score (1130 rows), if_raw_score (1610 rows),
+S1_drop (1404 rows), S2_surge (1404 rows), S2_amount (12 rows), S3_declined (11 rows)
+```
+
+T1, T2, T3 and T4 all failed. T5 and T6 correctly did **not** fire — that leak
+is temporal, not label-based.
+
+**Label leak** — labels retained past the D3 isolation, and `anomaly_score`
+boosted by the label:
+
+```
+T5 train: anomaly_score (1890 rows), is_anomaly_statistical (29 rows)
+T6 train: anomaly_score (31 rows)
+```
+
+Both failed as required.
+
+### What these tests do not establish
+
+They show the pipeline cannot see forward in time and cannot read a label. They
+say **nothing** about whether it detects anomalies well. No metric appears in
+the file.
+
+---
+
 ## 7. Test suite
 
 | File | Tests | Lines |
@@ -371,10 +531,11 @@ is not part of any contract and no consumer depends on it.
 | `test_data_pipeline.py` | 4 | 57 |
 | `test_detection.py` (original detector) | 11 | 184 |
 | `test_detection_v2.py` | 30 | 687 |
-| `test_business_rules.py` (new) | 29 | 332 |
-| **Total** | **74** | |
+| `test_business_rules.py` (new) | 34 | 417 |
+| `test_leakage_v2.py` (new) | 7 | 289 |
+| **Total** | **86** | |
 
-**73 passed, 1 skipped.** Baseline before this work: 40 collected, 39 passed, 1
+**85 passed, 1 skipped.** Baseline before this work: 40 collected, 39 passed, 1
 skipped.
 
 The skip is pre-existing: `test_all_quality_checks_pass` needs the raw official
@@ -399,12 +560,15 @@ contactless count against the independently computed
 | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | Untouched |
 | `masked_pan` or PAN pattern in any output | None found |
 | Submission contract | 711 rows, template key order preserved, verified each run |
-| Labels used for fitting, calibration or tuning | **No** — asserted by test, with labels deleted entirely |
+| Labels used for fitting, calibration or tuning | **No** — T5 and T6, with labels inverted and deleted entirely |
+| Future data reaching earlier predictions | **No** — T1, T2, T3 |
+| Development window influencing calibration | **No** — T4 |
+| Business-rule flags inflating statistical metrics | **No** — separate columns, asserted by test |
 
 Current output hashes:
 
 ```
-cc2b781febb41bfb43703d0cd3f3650c478c14cd888243c30ca018307c7f95a9  outputs/v2/anomalies.csv
+b9172a2071d4d867b11cd08f75c30543ba349214c43ad95ffd1ba6f7de57db36  outputs/v2/anomalies.csv
 9756618c41432977b7ec0345c5524265c7777ffd1419f5dd1791d098640cf66f  outputs/v2/y_pred_anomalies.csv
 ```
 
@@ -416,14 +580,20 @@ cc2b781febb41bfb43703d0cd3f3650c478c14cd888243c30ca018307c7f95a9  outputs/v2/ano
 
 - D1 row-order independence, with regression tests proven to catch the defect
 - D3 label-column isolation, with a bit-identical-without-labels test
-- The contactless limit rule, with 29 tests
+- The contactless limit rule, with 34 tests
+- Statistical detection separated from business-rule detection, with every
+  downstream consumer audited and all metrics verified restored
+- Leakage perturbation tests T1–T6 as committed runnable code, each verified to
+  fail against a deliberately injected leak
 - Verification of the external data refresh
 
-**Not yet started** (stages 3–10 of the approved order)
+**Not yet started** (stages 4–10 of the approved order)
 
-T1–T6 as committed runnable tests; D2 evaluation-window context; weekday
-awareness; the Algerian public holiday calendar; network-wide incident detection
-and episode grouping; S2_amount low-volume instability; S4 calibration context;
+D2 evaluation-window context; weekday awareness; the Algerian public-holiday
+calendar (context only — fixed and movable holidays, confirmed vs estimated
+status, no Ramadan, no score or alert-decision change, no hardcoded
+2026-11-01, working for future dates); network-wide incident detection and
+episode grouping; S2_amount low-volume instability; S4 calibration context;
 baseline contamination measurement; new-merchant review queue; Isolation Forest
 review; evaluation refactoring and reproducibility manifest.
 
@@ -448,7 +618,8 @@ review; evaluation refactoring and reproducibility manifest.
 
 ```bash
 git checkout feature/model-improvements    # base b411bc7
-pytest backend/tests -q                    # 73 passed, 1 skipped
+pytest backend/tests -q                    # 85 passed, 1 skipped
+pytest backend/tests/test_leakage_v2.py -v # the six leakage experiments
 python backend/detection/v2/predict.py     # writes outputs/v2/
 sha256sum outputs/v2/*.csv                 # compare against section 8
 ```
