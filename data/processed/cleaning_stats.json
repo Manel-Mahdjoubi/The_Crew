@@ -18,11 +18,12 @@
     "clean_rows": 24429,
     "missing_amount_kept": 44,
     "zero_amount_kept": 32,
-    "negative_amount_kept": 35,
+    "negative_amount_converted_to_positive": 35,
     "negative_amount_by_status": {
       "Accepted": 33,
       "Declined": 2
     },
+    "negative_amount_original_sum": -374176.94,
     "missing_channel_set_unknown": 195,
     "missing_category": 475,
     "category_recovered": 475,
@@ -57,10 +58,11 @@
     "clean_rows": 8732,
     "missing_amount_kept": 22,
     "zero_amount_kept": 11,
-    "negative_amount_kept": 8,
+    "negative_amount_converted_to_positive": 8,
     "negative_amount_by_status": {
       "Accepted": 8
     },
+    "negative_amount_original_sum": -135661.56,
     "missing_channel_set_unknown": 71,
     "missing_category": 192,
     "category_recovered": 192,

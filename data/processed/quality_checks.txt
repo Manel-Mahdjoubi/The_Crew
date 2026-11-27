@@ -5,7 +5,10 @@ PASS  original y_pred_template.csv unchanged
 PASS  train: removed rows are exactly the 153 exact duplicates
 PASS  train: no duplicate transaction_id
 PASS  train: no duplicate rows in cleaned transactions  [0 rows identical apart from id]
-PASS  train: amounts identical to originals (missing kept missing)
+PASS  train: amounts equal the absolute original amounts (missing kept missing)
+PASS  train: amount_is_negative marks exactly the originally negative amounts  [35 converted]
+PASS  train: amount_is_zero and amount_is_missing match the originals
+PASS  train: no negative amount remains in cleaned transactions  [0 negative]
 PASS  train: statuses identical to originals
 PASS  train: channels identical to originals (missing -> Unknown)
 PASS  train: non-missing categories unchanged
@@ -19,12 +22,18 @@ PASS  train: every merchant-day with transactions is present
 PASS  train: sum of transaction_count equals cleaned rows
 PASS  train: status counts add up to transaction_count
 PASS  train: channel counts add up to transaction_count
-PASS  train: total_amount reconciles with transaction amounts  [329813843.59 vs 329813843.59]
+PASS  train: total_amount reconciles with transaction amounts  [330562197.47 vs 330562197.47]
+PASS  train: accepted_amount reconciles with Accepted transaction amounts  [307712937.18 vs 307712937.18]
+PASS  train: no negative merchant-day amount figures  [0 negative]
+PASS  train: negative_amount_count reconciles with amount_is_negative  [35 transactions]
 PASS  train: rates are empty (not 0) on zero-activity days
 PASS  test: removed rows are exactly the 58 exact duplicates
 PASS  test: no duplicate transaction_id
 PASS  test: no duplicate rows in cleaned transactions  [0 rows identical apart from id]
-PASS  test: amounts identical to originals (missing kept missing)
+PASS  test: amounts equal the absolute original amounts (missing kept missing)
+PASS  test: amount_is_negative marks exactly the originally negative amounts  [8 converted]
+PASS  test: amount_is_zero and amount_is_missing match the originals
+PASS  test: no negative amount remains in cleaned transactions  [0 negative]
 PASS  test: statuses identical to originals
 PASS  test: channels identical to originals (missing -> Unknown)
 PASS  test: non-missing categories unchanged
@@ -38,7 +47,10 @@ PASS  test: every merchant-day with transactions is present
 PASS  test: sum of transaction_count equals cleaned rows
 PASS  test: status counts add up to transaction_count
 PASS  test: channel counts add up to transaction_count
-PASS  test: total_amount reconciles with transaction amounts  [126715522.95 vs 126715522.95]
+PASS  test: total_amount reconciles with transaction amounts  [126986846.07 vs 126986846.07]
+PASS  test: accepted_amount reconciles with Accepted transaction amounts  [118692673.57 vs 118692673.57]
+PASS  test: no negative merchant-day amount figures  [0 negative]
+PASS  test: negative_amount_count reconciles with amount_is_negative  [8 transactions]
 PASS  test: rates are empty (not 0) on zero-activity days
 PASS  no masked_pan column or card numbers in processed files
 PASS  clean transactions: train and test have identical columns
@@ -53,4 +65,4 @@ PASS  test merchant-day keys = template keys  [711 template rows]
 PASS  history features use past data only (recomputed at 6 cut-off dates)  [2026-09-11, 2026-10-16, 2026-10-24, 2026-10-25, 2026-11-02, 2026-11-13]
 PASS  historical baselines do not use the current day's values  [2026-10-11]
 
-54/54 checks passed
+66/66 checks passed
