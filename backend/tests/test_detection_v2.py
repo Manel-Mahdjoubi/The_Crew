@@ -368,6 +368,108 @@ def test_s1_sustained_component_does_not_fire_on_a_recovery_day():
     assert float(recovery["S1_drop"]) < 1.0
 
 
+def _varying_counts_frame(counts_by_merchant):
+    """
+    A multi-merchant frame whose counts differ from day to day.
+
+    The row-order tests below need this: `_synthetic` holds the count constant,
+    so its 3-day rolling sum is the same whatever order the rows arrive in and
+    it cannot detect an ordering defect.
+    """
+    frames = []
+    for merchant, counts in counts_by_merchant.items():
+        frame = _synthetic(count=0, reference=12.0, days=len(counts))
+        frame["merchant_id"] = merchant
+        frame["transaction_count"] = counts
+        frame["unique_cards"] = counts
+        frame["channel_ecommerce_count"] = counts
+        frame["has_activity"] = [1 if c > 0 else 0 for c in counts]
+        frame["total_amount"] = [c * 5000.0 for c in counts]
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+#: Two merchants, counts varying day to day so every 3-day window sum differs.
+_ORDER_CASE = {"SYN-0001": [12, 11, 3, 2, 1, 14], "SYN-0002": [9, 8, 7, 2, 2, 2]}
+
+
+def test_sustained_window_is_independent_of_input_row_order():
+    """
+    The 3-day rolling sum is computed per merchant and must follow each
+    merchant's chronological order. Before this was fixed the computation
+    inherited the caller's row order, so it was correct only because the
+    merchant-day CSVs happen to arrive date-ascending.
+
+    Note which permutations actually broke it: a date-major frame was still
+    safe, because each merchant's rows remain ascending within it. Descending
+    and shuffled frames were not, and silently produced wrong sums.
+    """
+    canonical = _varying_counts_frame(_ORDER_CASE)
+    expected = D.compute_detector_statistics(canonical, 1.168)
+    key = ["merchant_id", "date"]
+    checked = ["s1_window_sum", "s1_single_day_stat", "s1_sustained_stat",
+               "S1_drop", "S2_surge", "S2_amount", "S3_declined", "S4_interruption"]
+    baseline = expected.set_index(key)[checked]
+
+    permutations = {
+        # grouped by date rather than merchant -- safe even before the fix,
+        # kept so that stays true
+        "date-major": canonical.sort_values(["date", "merchant_id"]),
+        # descending: this is what the unfixed code got wrong
+        "reversed": canonical.iloc[::-1],
+        "descending-dates": canonical.sort_values(["merchant_id", "date"],
+                                                  ascending=[True, False]),
+        # a deterministic shuffle, and one that leaves a non-contiguous index
+        "shuffled": canonical.sample(frac=1.0, random_state=7),
+        "shuffled-sliced": canonical.sample(frac=1.0, random_state=11).iloc[:],
+    }
+    for name, permuted in permutations.items():
+        result = D.compute_detector_statistics(permuted, 1.168)
+        # the frame must come back in the order it was handed over
+        assert list(result["merchant_id"]) == list(permuted["merchant_id"]), \
+            f"{name}: compute_detector_statistics reordered its input"
+        assert list(result["date"]) == list(permuted["date"]), \
+            f"{name}: compute_detector_statistics reordered its input"
+        aligned = result.set_index(key)[checked].reindex(baseline.index)
+        for column in checked:
+            np.testing.assert_allclose(
+                aligned[column].to_numpy(dtype="float64"),
+                baseline[column].to_numpy(dtype="float64"),
+                equal_nan=True,
+                err_msg=f"{name}: {column} changed with the input row order",
+            )
+
+
+def test_sustained_window_sums_the_correct_three_days():
+    """
+    Pin the actual arithmetic, not only that it is order-stable: an
+    order-independent but wrong window would pass the test above.
+    """
+    frame = _varying_counts_frame({"SYN-0001": [12, 11, 3, 2, 1, 14]})
+    result = D.compute_detector_statistics(frame, 1.168)
+    sums = result["s1_window_sum"].tolist()
+    # min_periods == 3, so the first two days have no window
+    assert np.isnan(sums[0]) and np.isnan(sums[1])
+    assert sums[2:] == [12 + 11 + 3, 11 + 3 + 2, 3 + 2 + 1, 2 + 1 + 14]
+
+
+def test_each_merchant_window_ignores_other_merchants():
+    """
+    The window is per merchant: interleaving a second merchant's days must not
+    change the first merchant's sums.
+    """
+    alone = D.compute_detector_statistics(
+        _varying_counts_frame({"SYN-0001": _ORDER_CASE["SYN-0001"]}), 1.168)
+    together = D.compute_detector_statistics(
+        _varying_counts_frame(_ORDER_CASE).sort_values(["date", "merchant_id"]), 1.168)
+    mine = together[together["merchant_id"] == "SYN-0001"].sort_values("date")
+    np.testing.assert_allclose(
+        mine["s1_window_sum"].to_numpy(dtype="float64"),
+        alone["s1_window_sum"].to_numpy(dtype="float64"),
+        equal_nan=True,
+    )
+
+
 def test_s3_is_not_fooled_by_a_zero_historical_decline_rate():
     """
     The original's plug-in proportion test ranked a merchant with 2 declines out

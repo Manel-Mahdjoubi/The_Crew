@@ -175,10 +175,29 @@ def compute_detector_statistics(df, dispersion):
     # day after a six-day interruption has a 3-day sum of 18 against an expected
     # 39, the third-largest sustained statistic in the whole calibration region,
     # and it is a recovery, not an ongoing drop.
-    grouped = out.groupby("merchant_id", sort=False)["transaction_count"]
-    window_sum = grouped.transform(
-        lambda s: s.rolling(SUSTAINED_WINDOW, min_periods=SUSTAINED_WINDOW).sum()
-    ).to_numpy(dtype="float64")
+    # The rolling sum must see each merchant's days in chronological order.
+    # `groupby(...).transform(rolling)` consumes each group's rows in the order
+    # they appear in the frame, so until this was fixed the result depended on
+    # the caller's row order. It was correct only because the merchant-day CSVs
+    # happen to be written date-ascending (backend/data/prepare_data.py).
+    # Grouping by date instead of merchant is in fact still safe -- each
+    # merchant's rows stay ascending within it -- but any descending or shuffled
+    # frame produced silently wrong sums, with nothing to signal it.
+    #
+    # Sorting positionally and scattering the result back keeps this independent
+    # of both the caller's row order and the frame's index, and leaves the
+    # returned frame in exactly the order it was given. `date` is a
+    # zero-padded YYYY-MM-DD string, so a lexicographic sort is chronological.
+    # In np.lexsort the last key is primary: merchant first, then date.
+    chronological = np.lexsort((out["date"].to_numpy(), out["merchant_id"].to_numpy()))
+    window_sum_sorted = (
+        pd.Series(count[chronological])
+        .groupby(pd.Series(out["merchant_id"].to_numpy()[chronological]), sort=False)
+        .transform(lambda s: s.rolling(SUSTAINED_WINDOW, min_periods=SUSTAINED_WINDOW).sum())
+        .to_numpy(dtype="float64")
+    )
+    window_sum = np.empty(n_rows, dtype="float64")
+    window_sum[chronological] = window_sum_sorted
 
     single_drop = np.where(has_ref, _neg_log10(_nb_cdf(count, lam, phi_row)), np.nan)
     sustained = np.where(
