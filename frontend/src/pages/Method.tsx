@@ -88,7 +88,7 @@ const STEPS: [string, ReactNode][] = [
   ["Daily figures",
     "Payments are added up per merchant and per day: how many, how many were declined, the amounts and the channels used. Card numbers are removed before anything else. Amounts have no currency because the data does not state one."],
   ["Each day is compared with the merchant's own past",
-    "Five checks compare every merchant-day with the same merchant's earlier days (see the next section). Together they give a score from 0 to 100, and a day scoring 95 or more is flagged. The score is not a probability."],
+    "Five checks compare every merchant-day with the same merchant's earlier days, allowing for the day of the week and for public holidays (see the next section). Together they give a score from 0 to 100, and a day scoring 95 or more is flagged: 95 is where a check reaches its alert level. The score is not a probability."],
   ["Flagged days are grouped into incidents",
     <>Consecutive flagged days of one merchant, of the same kind, form one incident. When several merchants are flagged on the same day and one payment channel or one merchant category behaves unusually as a whole, they form a <SharedTag long />.</>],
   ["Incidents are ranked",
@@ -99,13 +99,14 @@ const STEPS: [string, ReactNode][] = [
     "Separately, the forecast learns each merchant's normal level and weekly rhythm from its normal days, and projects the coming week."],
 ];
 
-// What each check looks for, and the types it reports (values of the detector's output).
-const CHECKS: [string, string, string[]][] = [
-  ["S1", "Far fewer payments than the merchant usually has on that day.", ["DROP_VOLUME"]],
-  ["S2", "Far more payments, or a far larger total amount, than usual.", ["ATYPICAL_SURGE", "SPIKE_AMOUNT"]],
-  ["S3", "A much larger share of declined payments than usual.", ["SPIKE_DECLINED"]],
-  ["S4", "No payment at all on a day when the merchant is normally active.", ["INTERRUPTION"]],
-  ["S5", "Several figures unusual together, while none crosses its own limit. It is less specific, so these days get lower confidence.", ["ATYPICAL_PATTERN"]],
+// The production detector's five checks (D-039): the check's code (internal, shown by name only), a qualifier
+// when one check has two parts, what it looks for, and the types it reports (values of the detector's output).
+const CHECKS: [string, string, string, string[]][] = [
+  ["S1", "", "Far fewer payments than the merchant usually has on that day of the week, on that day or over the last 3 days.", ["DROP_VOLUME"]],
+  ["S2", "payments", "Far more payments than the merchant usually has on that day of the week.", ["ATYPICAL_SURGE"]],
+  ["S2", "amounts", "Typical payment amounts far larger than usual. Only checked on days with at least 5 payments: a typical amount taken from 2 or 3 payments is not reliable.", ["SPIKE_AMOUNT"]],
+  ["S3", "", "A much larger share of declined payments than usual, judged against that day's own number of payments.", ["SPIKE_DECLINED"]],
+  ["S4", "", "No payment at all on a day when the merchant is normally active.", ["INTERRUPTION"]],
 ];
 
 const PRIORITY_PARTS: Record<string, string> = {
@@ -136,12 +137,12 @@ const WORDS: [string, ReactNode][] = [
   ["Merchant-day", "One merchant on one day: the unit everything is measured in."],
   ["Normal level (reference)", "What a figure usually is for that merchant, or for the network, computed from earlier days only."],
   ["Flagged day (anomaly)", "A merchant-day with a score of 95 or more."],
-  ["Score", "From 0 to 100: how unusual the day is for that merchant. It is not a probability."],
+  ["Score", "From 0 to 100: how unusual the day is for that merchant; 95 is where a check reaches its alert level. It is not a probability."],
   ["Criticality", <>The model's band for one flagged day (critical, high, medium, low), taken from its score <Provisional />.</>],
   ["Incident", "One problem: one or more flagged days grouped together."],
   ["Possible shared incident", "Several merchants affected on the same day with shared evidence, such as one payment channel. Daily data cannot show that they share a cause."],
   ["Priority and rank", "The order to handle incidents in. Ranks restart in each period."],
-  ["Evaluation period and history", "The last weeks of the dataset, shown by default, and the earlier weeks the model learned from."],
+  ["Evaluation period and history", "The last weeks of the dataset, shown by default, and the earlier weeks. The checks take their normal levels and alert levels from the history without reading its labels; the labelled examples are used only to measure them."],
   ["Rejection rate", "Declined payments divided by all payments."],
   ["z-score", "How far a value is from its normal level, measured in its usual day-to-day variation. Around 3 or more is unusual."],
   ["80% and 95% range", "Where the forecast expects a day to fall 4 times out of 5, and 19 times out of 20."],
@@ -235,9 +236,9 @@ export default function Method() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule-soft">
-                  {CHECKS.map(([code, what, types]) => (
-                    <tr key={code} className="align-top">
-                      <td className="whitespace-nowrap px-4 py-2.5 font-medium text-ink">{signalLabel(code)}</td>
+                  {CHECKS.map(([code, part, what, types]) => (
+                    <tr key={`${code}-${part}`} className="align-top">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-medium text-ink">{signalLabel(code)}{part ? ` (${part})` : ""}</td>
                       <td className="py-2.5 pr-4">{what}</td>
                       <td className="py-2.5 pr-4 text-ink">{types.map(typeLabel).join(", ")}</td>
                     </tr>
@@ -245,10 +246,20 @@ export default function Method() {
                 </tbody>
               </table>
             </div>
-            <p className="text-[0.875rem]">
-              The normal level each check uses comes from earlier days only, usually the previous 28 days. Later days are never
-              used, so a day is judged only on what was known before it.
-            </p>
+            <ul className="list-disc space-y-1.5 pl-5 text-[0.875rem] marker:text-faint">
+              <li><span className="font-medium text-ink">Normal level:</span> the merchant's own usual activity over the previous 28
+                days, from earlier days only, so a day is judged only on what was known before it. The expected number of payments
+                allows for the day of the week and, on a public holiday from the official calendar, for how much the whole network
+                slowed down that day.</li>
+              <li><span className="font-medium text-ink">Enough history first:</span> a merchant needs at least 7 days of its own
+                history before any of its days can be flagged. Until then its days are shown for context, with no criticality.</li>
+              <li><span className="font-medium text-ink">Alert level:</span> each check asks how unlikely the day is for that merchant.
+                Its alert level, shown as a score of 95, is set on the first weeks of the history without using any label.</li>
+              <li><span className="font-medium text-ink">Overall pattern:</span> a supplementary model that looks at several figures
+                together is computed for context only. It never flags a day on its own; when it finds a flagged day unusual overall,
+                this appears among the contributing factors. So the current checks raise no "{typeLabel("ATYPICAL_PATTERN")}" days,
+                although the type stays available in the filters.</li>
+            </ul>
           </Section>
 
           <Section id="priority" aside={<>Weights and thresholds <Provisional /></>}>
@@ -334,7 +345,11 @@ export default function Method() {
               <li>The data is daily: nothing here is real-time, and it cannot show the time of day something started.</li>
               <li>It shows where to look, not why something happened. A shared incident is a possible link, not a confirmed common cause.</li>
               <li>Only flagged days can form an incident: a problem the checks miss does not appear as an incident.</li>
-              <li>The checks find interruptions and rejection increases more reliably than gradual drops in activity.</li>
+              <li>The checks find interruptions and rejection increases more reliably than mild or gradual drops in activity.</li>
+              <li>There is no separate labelled test set: all the labelled examples fall in one week, which is also where the checks
+                were measured. Their measured accuracy is indicative, not a guarantee for new periods.</li>
+              <li>On a public holiday the expected activity is lowered by the network-wide dip, so a genuine outage on that same day
+                can be partly hidden by the adjustment.</li>
               <li>Weights, thresholds, criticality bands and owner roles are starting values, not yet confirmed by SATIM.</li>
               <li>The network pulse's 28-day line is computed in the browser from the API's daily totals.</li>
             </ul>

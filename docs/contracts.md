@@ -53,13 +53,13 @@ contributing factors and a plain-language explanation.
 | `split` | text | `train` or `test`. |
 | `anomaly_score` | decimal | Continuous score. Higher = more unusual. Not a probability unless calibrated. |
 | `is_anomaly` | 0/1 | Final decision after the threshold. |
-| `criticality` | text | Severity level. The exact levels come from B1 (e.g. `low` / `medium` / `high` / `critical`). |
-| `signal` | text | Main required signal: `S1` drop, `S2` surge, `S3` rejection increase, `S4` interruption, `S5` atypical vs own history. Empty when `is_anomaly = 0`. |
-| `anomaly_type` | text | Taxonomy type from B1. |
+| `criticality` | text | Severity level. The exact levels come from B1 (e.g. `low` / `medium` / `high` / `critical`). Currently `none`/`low`/`medium`/`high`/`critical` from the score (D-017); every flagged row is `high` or `critical`, and a row that cannot be flagged (fewer than 7 days of own history) is `none` (D-039). |
+| `signal` | text | Main required signal: `S1` drop, `S2` surge, `S3` rejection increase, `S4` interruption, `S5` atypical vs own history. Empty when `is_anomaly = 0`. The current detector (D-039) emits S1–S4 only; S5 stays a valid value (its Isolation Forest is informational). |
+| `anomaly_type` | text | Taxonomy type from B1. Current values: `DROP_VOLUME`, `ATYPICAL_SURGE`, `SPIKE_AMOUNT`, `SPIKE_DECLINED`, `INTERRUPTION`, `NORMAL` (unflagged); `ATYPICAL_PATTERN` (S5) remains valid but is not emitted by the current detector. |
 | `indicator` | text | Main affected indicator, as a merchant-day column name (e.g. `transaction_count`, `rejection_rate`). |
 | `observed_value` | decimal | That indicator's value on the day. |
 | `reference_value` | decimal | The normal reference it is compared with. |
-| `reference_method` | text | How the reference was computed (e.g. `hist_mean_count_28d`, `same_weekday_mean_count`). |
+| `reference_method` | text | How the reference was computed. Current values (empty when `is_anomaly = 0`): `merchant_own_28d_median` (count; suffixed `_weekday_adjusted`, `_holiday_adjusted` or `_weekday_holiday_adjusted` when those factors apply), `merchant_own_28d_median_of_median_amount` (amount), `merchant_own_28d_declined_share` (declines). |
 | `deviation_pct` | decimal | `100 × (observed − reference) / reference`. Empty if the reference is 0 or missing. |
 | `contributing_factors` | text | Short list separated by `; ` (e.g. `e-commerce declines 42%; volume −60%`). |
 | `explanation` | text | Plain-language explanation following B4. Uses computed values only, with uncertainty wording. |
@@ -131,9 +131,11 @@ daily data, never confirmed root causes.
 |---|---|---|---|
 | `channel_network` | The channel's rejection rate (Declined / all) across **all merchants** on the peak day, i.e. the merged day with the highest z-score | The channel's pooled rejection rate over the previous 28 calendar days (day itself excluded; needs ≥ 14 days with transactions) | `channel_previous_28_days` |
 | `category` | The category's transactions on the peak day (largest loss) | Sum of the category merchants' `hist_mean_count_28d` (past days only); merchants without a baseline are left out of both sides | `sum_of_merchant_28d_baselines` |
-| `merchant` | `observed_value` of the highest-scoring **seed** row in `anomalies.csv` (earliest date on ties) | That row's `reference_value` | S1–S4 seed: that row's `reference_method` as written by the detector (e.g. `merchant_28d_history`, `merchant_expanding_history`, `category_fallback`, `hist_rejection_rate_28d`, `hist_mean_total_amount_28d`). S5 seed: see below |
+| `merchant` | `observed_value` of the highest-scoring **seed** row in `anomalies.csv` (earliest date on ties) | That row's `reference_value` | S1–S4 seed: that row's `reference_method` as written by the detector (currently the §2 values, e.g. `merchant_own_28d_median_weekday_adjusted`; the V1 detector wrote e.g. `merchant_28d_history`, `merchant_expanding_history`, `category_fallback`, `hist_rejection_rate_28d`, `hist_mean_total_amount_28d`). S5 seed: see below |
 
-**S5-only (`MERCHANT_ATYPICAL`) incidents.** S5 is detected by a
+**S5-only (`MERCHANT_ATYPICAL`) incidents.** The current detector (D-039) raises
+no S5 alert, so these incidents do not occur in the current outputs; E4 still
+handles them as follows for any detector that does (e.g. the V1 baseline). S5 is detected by a
 multivariate comparison (Isolation Forest). The detector still displays one
 representative metric (`transaction_count`) with a reference value; that
 metric is **not necessarily the feature responsible for the S5 detection**.
@@ -323,6 +325,10 @@ Required by specification §2.1:
   Response fields: `backend/api/schemas_anomalies.py`. Parameters and
   behaviour (defaults `split=test`, `is_anomaly=1`; missing file → empty list
   or 404; invalid file → 500) are described in `backend/api/README.md`.
+  An `anomaly_type` filter accepts any value present in the file plus the known
+  taxonomy types (`NORMAL`, `DROP_VOLUME`, `ATYPICAL_SURGE`, `SPIKE_AMOUNT`,
+  `SPIKE_DECLINED`, `INTERRUPTION`, `ATYPICAL_PATTERN`); a known type with no
+  rows returns 200 and an empty page, any other value 400 (D-039).
 - Incident endpoints: `GET /api/incidents` and `GET /api/incidents/{incident_id}`.
   Each item is one row of `incidents.csv` (§4) joined with its row of
   `incident_priority.csv` (§4c) on `incident_id`, with the exact column names

@@ -67,6 +67,22 @@ def app_with_outputs(folder):
     return TestClient(app)
 
 
+def source_client_and_files(source, client, files, request):
+    """
+    The API over one of two genuine detector outputs: "current" (outputs/) or
+    "v1_baseline" (the V1 baseline detector through the unchanged E4 and E3, built
+    in a temporary folder by conftest.py), in which S5 supporting members and
+    low-history incidents without estimates occur.
+    """
+    if source == "current":
+        return client, files
+    folder = request.getfixturevalue("v1_baseline_outputs")
+    baseline_files = (pd.read_csv(folder / "incidents.csv"), pd.read_csv(folder / "incident_priority.csv"),
+                      pd.read_csv(folder / "incident_members.csv", dtype=D),
+                      pd.read_csv(folder / "anomalies.csv", dtype=D))
+    return app_with_outputs(folder), baseline_files
+
+
 def copy_outputs(tmp_path, names=FILES + ("anomalies.csv",)):
     folder = tmp_path / "outputs"
     folder.mkdir()
@@ -104,12 +120,21 @@ def test_list_is_the_exact_join_of_e4_and_e3(client, files):
             assert (api.fillna("") == expected.fillna("")).all(), column
 
 
-def test_nulls_are_null_not_zero_or_empty_strings(client, files):
+@pytest.mark.parametrize("source", ["current", "v1_baseline"])
+def test_nulls_are_null_not_zero_or_empty_strings(client, files, source, request):
+    client, files = source_client_and_files(source, client, files, request)
     incidents, priority, _, _ = files
     items = {i["incident_id"]: i for i in get_all(client, "/api/incidents?split=all")}
     no_estimate = priority.loc[priority["estimated_affected_transactions"].isna(), "incident_id"]
-    assert len(no_estimate) > 0
+    if source == "v1_baseline":
+        assert len(no_estimate) > 0, "the V1 baseline output must exercise a missing estimate on real data"
     assert all(items[i]["estimated_affected_transactions"] is None for i in no_estimate)
+    # and a present estimate is returned as that number, never turned into null
+    with_estimate = priority.dropna(subset=["estimated_affected_transactions"])
+    assert len(with_estimate) > 0
+    for _, row in with_estimate.iterrows():
+        assert items[row["incident_id"]]["estimated_affected_transactions"] == \
+            pytest.approx(row["estimated_affected_transactions"])
     merchant_rows = incidents.loc[incidents["scope"] == "merchant", "incident_id"]
     assert all(items[i]["evidence_zscore"] is None for i in merchant_rows)
     assert all(items[i]["affected_merchants_on_channel"] == 0 for i in merchant_rows)
@@ -214,17 +239,30 @@ def test_members_carry_their_own_anomaly_rows(client, files):
             assert member["anomaly_score"] == pytest.approx(source["anomaly_score"])
 
 
-def test_supporting_members_are_s5_and_detail_keeps_the_split(client, files):
-    incidents, _, members, _ = files
+@pytest.mark.parametrize("source", ["current", "v1_baseline"])
+def test_supporting_members_are_s5_and_detail_keeps_the_split(client, files, source, request):
+    client, files = source_client_and_files(source, client, files, request)
+    incidents, _, members, anomalies = files
     supporting = members[members["role"] == "supporting"]
-    assert len(supporting) > 0
-    incident_id = supporting["incident_id"].iloc[0]
-    body = get(client, f"/api/incidents/{incident_id}")
-    roles = {m["role"] for m in body["members"]}
-    assert roles == {"seed", "supporting"}
-    assert all(m["signal"] == "S5" for m in body["members"] if m["role"] == "supporting")
-    split = incidents.set_index("incident_id").loc[incident_id, "split"]
-    assert body["split"] == split and all(m["date"] <= body["status_as_of"] for m in body["members"])
+    # Supporting members are adjacent S5 days, so they can exist only if the model raised S5.
+    assert (supporting["signal"] == "S5").all()
+    if not ((anomalies["is_anomaly"] == 1) & (anomalies["signal"] == "S5")).any():
+        assert supporting.empty
+    if source == "v1_baseline":
+        assert len(supporting) > 0, "the V1 baseline output must exercise supporting members on real data"
+    with_support = set(supporting["incident_id"])
+    by_id = incidents.set_index("incident_id")
+    # Every incident with a supporting member, plus the first few incidents of the file.
+    for incident_id in sorted(with_support | set(incidents["incident_id"].iloc[:3])):
+        body = get(client, f"/api/incidents/{incident_id}")
+        roles = {m["role"] for m in body["members"]}
+        if incident_id in with_support:
+            assert roles == {"seed", "supporting"}, incident_id
+        else:
+            assert roles == {"seed"}, incident_id
+        assert all(m["signal"] == "S5" for m in body["members"] if m["role"] == "supporting")
+        assert body["split"] == by_id.loc[incident_id, "split"]
+        assert all(m["date"] <= body["status_as_of"] for m in body["members"])
 
 
 def test_unknown_incident_returns_404(client):

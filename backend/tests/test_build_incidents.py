@@ -51,6 +51,30 @@ def outputs_in(folder):
     return sorted(p.name for p in Path(folder).iterdir()) if Path(folder).exists() else []
 
 
+def merchant_day_history():
+    return pd.concat([pd.read_csv(PROCESSED / f"{s}_merchant_day.csv", dtype=D,
+                                  usecols=["merchant_id", "date", "history_days"]) for s in ("train", "test")])
+
+
+@pytest.fixture(scope="module", params=["current", "v1_baseline"])
+def source(request, built, model):
+    """
+    (name, incidents, members, model) for two genuine detector outputs:
+    "current" -- outputs/anomalies.csv through E4 (the production detector, which
+    never raises S5 or new-merchant alerts), and "v1_baseline" -- the V1 baseline
+    detector's output through the same, unchanged E4 (see conftest.py), in which
+    S5 and short-history rows do occur.
+    """
+    if request.param == "current":
+        _, incidents, members = built
+        return "current", incidents, members, model
+    folder = request.getfixturevalue("v1_baseline_outputs")
+    return ("v1_baseline",
+            pd.read_csv(folder / B.INCIDENTS_FILE, dtype=D | {"start_date": str, "end_date": str}),
+            pd.read_csv(folder / B.MEMBERS_FILE, dtype=D),
+            pd.read_csv(folder / "anomalies.csv", dtype=D))
+
+
 # --- successful build -------------------------------------------------------------------
 
 def test_writes_both_files_with_the_expected_schema(built):
@@ -116,13 +140,23 @@ def test_only_s5_rows_are_supporting_and_s5_never_joins_a_shared_incident(built)
     assert (members.loc[members["incident_id"].isin(atypical), "role"] == "seed").all()
 
 
-def test_short_history_s5_rows_are_left_out(built, model):
-    _, _, members = built
-    history = pd.concat([pd.read_csv(PROCESSED / f"{s}_merchant_day.csv", dtype=D,
-                                     usecols=["merchant_id", "date", "history_days"]) for s in ("train", "test")])
+def test_short_history_s5_rows_are_left_out(source):
+    name, _, members, model = source
+    history = merchant_day_history()
     s5 = model[(model["is_anomaly"] == 1) & (model["signal"] == "S5")].merge(history, on=["merchant_id", "date"])
-    short = set(zip(*s5.loc[s5["history_days"] < 7, ["merchant_id", "date"]].T.values))
-    assert short and not short & set(zip(members["merchant_id"], members["date"]))
+    short = set(zip(s5.loc[s5["history_days"] < 7, "merchant_id"], s5.loc[s5["history_days"] < 7, "date"]))
+    member_keys = set(zip(members["merchant_id"], members["date"]))
+    # The rule itself, whatever the detector produced: no short-history S5 row is ever a member ...
+    assert not short & member_keys
+    # ... every S5 member is a flagged S5 row of the model with enough history ...
+    s5_members = members[members["signal"] == "S5"].merge(history, on=["merchant_id", "date"])
+    assert (s5_members["history_days"] >= 7).all()
+    assert set(zip(s5_members["merchant_id"], s5_members["date"])) <= set(zip(s5["merchant_id"], s5["date"]))
+    # ... and every member is a model-flagged merchant-day (no row is invented by E4).
+    flagged = model[model["is_anomaly"] == 1]
+    assert member_keys <= set(zip(flagged["merchant_id"], flagged["date"]))
+    if name == "v1_baseline":
+        assert short, "the V1 baseline output must exercise the exclusion on real data"
 
 
 def test_labelled_training_episodes_stay_separate(built):
@@ -162,10 +196,16 @@ def test_descriptions_count_seed_days_supporting_days_and_span(built):
             assert "supporting" not in reason and f"had {seeds} " in reason
 
 
-def test_low_history_wording_never_claims_a_fallback(built):
-    _, incidents, _ = built
+def test_low_history_wording_never_claims_a_fallback(source):
+    name, incidents, members, _ = source
+    # low_history is set exactly when the incident has a member with under 7 days of history.
+    short_member = (members.merge(merchant_day_history(), on=["merchant_id", "date"])
+                    .groupby("incident_id")["history_days"].min() < 7)
+    expected = incidents["incident_id"].map(short_member).fillna(False).astype(int)
+    assert (incidents["low_history"] == expected).all()
     low = incidents[incidents["low_history"] == 1]
-    assert len(low) > 0
+    if name == "v1_baseline":
+        assert len(low) > 0, "the V1 baseline output must exercise the low-history wording on real data"
     for _, row in low.iterrows():
         assert "Limited history (fewer than 7 days): the available historical evidence is less reliable." \
             in row["grouping_reason"]
@@ -211,12 +251,17 @@ def test_evidence_scope_and_reference_method_are_consistent(built, model):
     assert not (incidents["reference_method"] == "multivariate_isolation_forest").any()
 
 
-def test_s5_reference_method_describes_the_displayed_reference(built):
-    _, incidents, members = built
+def test_s5_reference_method_describes_the_displayed_reference(source):
+    name, incidents, members, model = source
     baselines = pd.concat([pd.read_csv(PROCESSED / f"{s}_merchant_day.csv", dtype=D,
                                        usecols=["merchant_id", "date", "hist_mean_count_28d"]) for s in ("train", "test")])
     atypical = incidents[incidents["incident_type"] == "MERCHANT_ATYPICAL"]
-    assert len(atypical) > 0
+    # A MERCHANT_ATYPICAL incident is made of S5 rows only, so it can exist only if the model raised S5.
+    assert (members[members["incident_id"].isin(atypical["incident_id"])]["signal"] == "S5").all()
+    if not ((model["is_anomaly"] == 1) & (model["signal"] == "S5")).any():
+        assert atypical.empty and not (members["signal"] == "S5").any()
+    if name == "v1_baseline":
+        assert len(atypical) > 0, "the V1 baseline output must exercise S5 incidents on real data"
     seeds = members[members["incident_id"].isin(atypical["incident_id"])].merge(baselines, on=["merchant_id", "date"])
     top = (seeds.sort_values(["incident_id", "anomaly_score", "date"], ascending=[True, False, True])
            .drop_duplicates("incident_id").set_index("incident_id"))
