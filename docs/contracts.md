@@ -155,6 +155,9 @@ steps in `backend/api/README.md`.
 | `GET /api/anomalies/{merchant_id}/{date}` | One anomaly with its full evidence and explanation |
 | `GET /api/incidents` | Rows of `outputs/incidents.csv`, ordered by `priority_rank` |
 | `GET /api/incidents/{incident_id}` | One incident with its member anomalies |
+| `GET /api/forecast` | Rows of `outputs/forecast_network.csv`, plus `outputs/forecast_summary.json` as `model` |
+| `GET /api/forecast/merchants` | Rows of `outputs/forecasts.csv` (filterable by `merchant_id`, `category`, `alerts` non-empty) |
+| `GET /api/forecast/backtest` | Rows of `outputs/forecast_backtest.csv`, to show the forecast's measured accuracy |
 
 ### Response conventions
 
@@ -163,6 +166,59 @@ steps in `backend/api/README.md`.
 - Errors are returned as `{"detail": "<message>"}` with HTTP 400 (bad filter) or 404 (unknown ID).
 - Before `outputs/` files exist, anomaly and incident endpoints return empty lists, never invented data.
 
+## 6. Forecast files (extension E1) — PROPOSED
+
+**Owner:** innovation team, E1 (`backend/forecast/forecast.py`).
+**Read by:** backend.
+Method and evidence: [forecast_evaluation.md](forecast_evaluation.md).
+
+The forecast is the **expected normal activity** for the 7 days after the
+last data day: what the merchant should do if no operational anomaly
+happens. Intervals are 80% and 95% prediction intervals on the daily count.
+
+### `outputs/forecasts.csv`: one row per merchant × forecast day
+
+| Column | Type | Meaning |
+|---|---|---|
+| `merchant_id`, `merchant_category` | text | Merchant. |
+| `date`, `day_of_week` | text | Forecast day. |
+| `horizon` | integer | 1 = the day after the last data day … 7. |
+| `is_holiday`, `holiday` | 0/1, text | Algerian public holiday (name, empty otherwise). |
+| `forecast_count` | decimal | Expected number of transactions. |
+| `lower_80`, `upper_80`, `lower_95`, `upper_95` | integer | Prediction intervals for the count. |
+| `normal_level` | decimal | The merchant's usual level for that weekday, before any holiday effect. |
+| `forecast_amount` | decimal | Expected transaction value (known amounts, all statuses, like `total_amount`). |
+| `amount_lower_80`, `amount_upper_80` | decimal | 80% interval for the value, from backtest errors. |
+| `history_days`, `normal_days` | integer | Days of history, and how many were used as "normal". |
+| `method`, `origin` | text | Method chosen by the backtest; last data day used. |
+| `alerts` | text | Codes separated by `; `: `expected_drop`, `inactive_at_origin`, `low_history`, `holiday_unmodelled`, `calendar_incomplete`. Empty = no alert. |
+| `alert_message` | text | Plain-language explanation of the alerts, with the computed values. |
+
+### `outputs/forecast_network.csv`: one row per forecast day
+
+Same meaning as above for `date`, `day_of_week`, `horizon`, `is_holiday`,
+`holiday`, `forecast_count`, the intervals, the amounts, `method`, `origin`,
+`alerts` and `alert_message`, plus `merchants` (number of merchants
+included). Network alert codes: `expected_drop`, `expected_peak` (among the
+busiest 10% of observed days), `possible_record` (upper 95% bound above the
+busiest observed day), `holiday_unmodelled`.
+
+### `outputs/forecast_backtest.csv`: accuracy evidence
+
+`method, scope (merchant|network), subset (normal|all|holiday|after_anomaly|low_history), horizon (all|1..7), n, mae, wape, bias, coverage_80, coverage_95, width_80`.
+
+### `outputs/forecast_summary.json`
+
+Chosen method, selection rule, weekday factors, holiday factor, network
+dispersion, number of merchant-days excluded from "normal", and whether the
+detector output (`outputs/anomalies.csv`) was used.
+
+### Dependency on the anomaly detector
+
+Optional. If `outputs/anomalies.csv` exists with `merchant_id, date,
+is_anomaly`, days with `is_anomaly = 1` are kept out of the history the
+forecast learns from. Without it, a built-in robust filter does this job.
+
 ---
 
 ## Change log
@@ -170,4 +226,5 @@ steps in `backend/api/README.md`.
 | Version | Date | Change |
 |---|---|---|
 | 1 (proposed) | 2026-11-26 | First proposal. §1 and §3 are fixed; §2, §4 and §5 await team agreement. |
+| 1.1 (proposed) | 2026-11-27 | Added §6 forecast files (E1) and three forecast endpoints in §5. |
 | 1.2 | 2026-11-27 | §5: data endpoints implemented. `/api/dashboard` also returns `previous_period`; `/api/merchants` accepts `sort_by`, `order`; `/api/transactions` accepts `status`, `order`. |

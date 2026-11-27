@@ -8,6 +8,10 @@ unverified results.
 |---|---|---|
 | `anomalies.csv` | `backend/detection/predict.py` | One row per scored merchant-day, with evidence |
 | `y_pred_anomalies.csv` | `backend/detection/predict.py` | **Official submission file** |
+| `forecasts.csv` | `backend/forecast/forecast.py` | 7-day forecast per merchant, with intervals and alerts |
+| `forecast_network.csv` | `backend/forecast/forecast.py` | 7-day network-wide forecast |
+| `forecast_backtest.csv` | `backend/forecast/forecast.py` | Backtest metrics of every forecast method |
+| `forecast_summary.json` | `backend/forecast/forecast.py` | Chosen method and fitted parameters |
 | `incidents.csv` | `backend/incidents/build_incidents.py` | Possible shared incidents with priority |
 
 `y_pred_anomalies.csv` must have exactly the template's rows and the columns
