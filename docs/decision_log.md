@@ -149,3 +149,12 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** each pipeline stage reads and writes CSV files whose columns are defined in `docs/contracts.md`, and `backend/pipeline.py` runs the stages in order. The API is read-only over those files, and the frontend uses the API only. Contracts beyond the fixed data-prep and submission files are **proposed** until the teams agree.
 - **Evidence:** Teams can work independently against committed files. Evaluators reproduce everything with one command. The privacy boundary is simple: only `prepare_data.py` sees raw data.
 - **Would change if:** incident lifecycle state needs updates while the platform is running (then add SQLite), or reading the CSVs becomes too slow (it won't at roughly 33k rows).
+
+## D-018 — Backend: in-memory pandas over the cleaned files, no database
+
+- **Recorded:** 2026-11-27 01:15 +01:00
+- **Problem:** How should the API store and compute what the dashboard shows, while the detector and the forecast are still changing?
+- **Options:** a database (SQLite/PostgreSQL) loaded from the CSVs; precomputed JSON files; load the cleaned CSVs into pandas at startup and compute on request.
+- **Decision:** the API loads `data/processed/` into memory once and computes every indicator on request from the clean transactions, using the merchant-day calendar to keep zero-activity days. There is no database. Model outputs are **not** connected in v1: each will be added as its own loader, schema and router module, so teams never edit the same files.
+- **Evidence:** about 33k transactions load in under a second and filter in milliseconds. The API is read-only, so a database would add setup steps for evaluators without any benefit. Computing from transactions makes every filter, channel included, behave the same everywhere. Tests confirm the totals equal the merchant-day files exactly.
+- **Would change if:** operators need to save state while the app runs (e.g. acknowledging an incident). Then add SQLite for that state only, never for pipeline data.

@@ -136,6 +136,13 @@ Required by specification §2.1:
 
 ### Endpoints
 
+**Implemented (v1, data only):** `/api/health`, `/api/filters`,
+`/api/dashboard`, `/api/merchants`, `/api/merchants/{merchant_id}` and
+`/api/transactions`. The exact response fields are in
+`backend/api/schemas.py` and at http://localhost:8000/docs. The anomaly,
+incident and forecast endpoints are not connected yet; they will follow the
+steps in `backend/api/README.md`.
+
 | Endpoint | Returns |
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` and which data files are loaded |
@@ -163,3 +170,4 @@ Required by specification §2.1:
 | Version | Date | Change |
 |---|---|---|
 | 1 (proposed) | 2026-11-26 | First proposal. §1 and §3 are fixed; §2, §4 and §5 await team agreement. |
+| 1.2 | 2026-11-27 | §5: data endpoints implemented. `/api/dashboard` also returns `previous_period`; `/api/merchants` accepts `sort_by`, `order`; `/api/transactions` accepts `status`, `order`. |
