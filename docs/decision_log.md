@@ -185,3 +185,12 @@ These are observations, not decisions. Decisions below refer to them.
 - **Decision:** four bands directly on the 0-100 `anomaly_score`, applied to every scored row (not only flagged ones, so a dashboard can show a severity trend): `critical` >= 98, `high` >= 95 (the `FINAL_THRESHOLD`, so every flagged row is `high` or `critical`), `medium` >= 80, `low` >= 55, else `none`. Defined in `backend/detection/predict.py` (`CRITICALITY_BANDS`).
 - **Evidence:** anchoring `high` at exactly `FINAL_THRESHOLD` keeps criticality consistent with the binary decision: nothing below the alert threshold is ever labelled `high`/`critical`, and nothing at or above it is labelled `low`/`medium`/`none`.
 - **Would change if:** the business team's B1 anomaly taxonomy defines different bands, cost-of-miss/false-alarm weightings, or per-signal criticality instead of a single score-based scale — this should be reconciled with B1 once written, per contracts.md's note that criticality's "exact levels come from B1".
+
+## D-018 — Backend: in-memory pandas over the cleaned files, no database
+
+- **Recorded:** 2026-11-27 01:15 +01:00
+- **Problem:** How should the API store and compute what the dashboard shows, while the detector and the forecast are still changing?
+- **Options:** a database (SQLite/PostgreSQL) loaded from the CSVs; precomputed JSON files; load the cleaned CSVs into pandas at startup and compute on request.
+- **Decision:** the API loads `data/processed/` into memory once and computes every indicator on request from the clean transactions, using the merchant-day calendar to keep zero-activity days. There is no database. Model outputs are **not** connected in v1: each will be added as its own loader, schema and router module, so teams never edit the same files.
+- **Evidence:** about 33k transactions load in under a second and filter in milliseconds. The API is read-only, so a database would add setup steps for evaluators without any benefit. Computing from transactions makes every filter, channel included, behave the same everywhere. Tests confirm the totals equal the merchant-day files exactly.
+- **Would change if:** operators need to save state while the app runs (e.g. acknowledging an incident). Then add SQLite for that state only, never for pipeline data.
