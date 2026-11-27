@@ -46,7 +46,8 @@ a forced HTTP 500 used to test the error state.
 | `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline) |
 | `/anomalies` | Anomaly explorer with every API filter | `/api/anomalies` |
 | `/anomalies/:merchantId/:date` | One scored merchant-day and its incident | `/api/anomalies/{m}/{d}`, `/api/incidents` |
-| `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
+| `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
+| `/forecast` | Look ahead (E1): network forecast chart with 80%/95% ranges, day-by-day table with alerts, merchants to watch, every merchant's next 7 days, measured accuracy | `/api/forecast`, `/api/forecast/merchants`, `/api/forecast/backtest`, `/api/dashboard` (recent days) |
 | `/method` | How it works and limitations | none |
 
 ## Structure

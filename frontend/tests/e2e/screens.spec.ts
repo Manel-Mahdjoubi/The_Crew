@@ -10,6 +10,7 @@ const ROUTES: [string, string][] = [
   ["anomaly", "/anomalies/MER-7175/2026-10-25"],
   ["merchants", "/merchants"],
   ["merchant", "/merchants/MER-7175"],
+  ["forecast", "/forecast"],
   ["method", "/method"],
 ];
 

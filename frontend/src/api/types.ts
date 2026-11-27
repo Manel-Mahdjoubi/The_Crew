@@ -227,3 +227,95 @@ export interface IncidentDetail extends Incident {
 }
 
 export type NotedPage<T> = Page<T> & { note: string };
+
+// --- Forecast (extension E1): GET /api/forecast* ------------------------------------------
+// Copied from backend/api/schemas_forecast.py.
+
+export interface ForecastBand {
+  date: string;
+  day_of_week: string;
+  horizon: number;
+  is_holiday: number;
+  holiday: string | null;
+  forecast_count: number;
+  lower_80: number;
+  upper_80: number;
+  lower_95: number;
+  upper_95: number;
+  forecast_amount: number | null;
+  amount_lower_80: number | null;
+  amount_upper_80: number | null;
+  alerts: string | null;
+  alert_message: string | null;
+}
+
+export interface NetworkForecastDay extends ForecastBand {
+  merchants: number;
+}
+
+export interface MerchantForecastDay extends ForecastBand {
+  normal_level: number;
+}
+
+export interface MerchantForecast {
+  merchant_id: string;
+  merchant_category: string;
+  history_days: number;
+  normal_days: number;
+  expected_transactions_7d: number;
+  expected_amount_7d: number | null;
+  alerts: string[];
+  alert_message: string | null;
+  days: MerchantForecastDay[];
+}
+
+export interface ForecastModelInfo {
+  chosen_method: string;
+  selection_rule: string;
+  backtest_origins: string[];
+  detector_output_available: boolean;
+  detector_flags_used: boolean;
+  weekday_factors: Record<string, number>;
+  holiday_factor: number;
+  holiday_days_seen: number;
+  network_dispersion: number | null;
+  candidate_wape_normal_days: Record<string, number>;
+  excluded_merchant_days: Record<string, number>;
+}
+
+export interface ForecastOverview {
+  available: boolean;
+  origin: string | null;
+  horizon_days: number | null;
+  method: string | null;
+  network: NetworkForecastDay[];
+  expected_transactions_total: number | null;
+  expected_amount_total: number | null;
+  model: ForecastModelInfo | null;
+  merchants_with_alerts: number;
+  alert_counts: Record<string, number>;
+  note: string;
+}
+
+export interface BacktestRow {
+  method: string;
+  scope: "merchant" | "network";
+  subset: string;
+  horizon: string;
+  n: number;
+  mae: number | null;
+  wape: number | null;
+  bias: number | null;
+  coverage_80: number | null;
+  coverage_95: number | null;
+  width_80: number | null;
+}
+
+export interface BacktestPage {
+  items: BacktestRow[];
+  total: number;
+  chosen_method: string | null;
+  selection_rule: string | null;
+  backtest_origins: string[];
+  note: string;
+}

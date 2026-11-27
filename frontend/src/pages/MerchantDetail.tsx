@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAnomalies, useIncidents, useMerchant, usePeriods, useTransactions } from "../api/hooks";
+import { MerchantForecast } from "../components/MerchantForecast";
 import { TrendChart } from "../components/TrendChart";
 import { Pager, Segmented, Select, useUrlState } from "../components/controls";
 import { CriticalityTag, Dates, Empty, ErrorState, Loading, Note, PageHeader, Panel, SharedTag, ShareBar, Stat, StatusChip } from "../components/ui";
@@ -69,6 +70,8 @@ export default function MerchantDetail() {
                   <p className="mt-3 text-xs text-muted">Share of transactions · rejection rate</p>
                 </Panel>
               </div>
+
+              <MerchantForecast merchantId={m.merchant_id} />
 
               <div className="mb-3">
                 <Segmented label="Merchant records" value={tab} onChange={(v) => set({ tab: v === "anomalies" ? undefined : v }, true)}

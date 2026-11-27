@@ -371,3 +371,18 @@ These are observations, not decisions. Decisions below refer to them.
   - It still beats both baselines (25.8%, 34.6%).
   - At ~13 transactions/day most variation is Poisson noise, so the extra flexibility does not pay off.
 - **Would change if:** a longer history gives the trees more signal (trend, paydays, holidays). Rerunning the forecast re-tests it automatically.
+
+## D-036 — Forecast in the product: read-only API plus a "Look ahead" page and a merchant panel
+
+- **Recorded:** 2026-11-27 12:33 +01:00
+- **Problem:** How do operators see the forecast without breaking the existing screens or the "computed by the backend" rule (spec §2.6)?
+- **Options:** a card on the Overview; a dedicated page; a panel on each merchant page.
+- **Decision:**
+  - **Backend:** four read-only endpoints (`/api/forecast`, `/api/forecast/merchants`, `/api/forecast/merchants/{id}`, `/api/forecast/backtest`), in their own loader, schemas and route files (the teammate pattern).
+  - **Validation:** files with unordered intervals, unknown merchants or card columns are refused (HTTP 500); missing files give empty results.
+  - **Totals:** 7-day totals are computed by the backend (sums of the daily expected values; intervals are not summed, since that would be invalid).
+  - **Frontend:** a "Look ahead" page (chart, day table, alerts, merchants to watch, every merchant, measured accuracy) and a "Next 7 days" panel on each merchant page. The Overview is unchanged (the user's choice, to keep its 10-second design).
+- **Evidence:**
+  - 26 new backend tests, 347 backend tests passing in all.
+  - 6 new end-to-end journeys plus `/forecast` added to the layout and screenshot checks: 58 Playwright tests pass on desktop, tablet and mobile.
+- **Would change if:** operators want the forecast on the Overview. Then add a compact card that links to `/forecast`.

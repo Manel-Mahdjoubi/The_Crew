@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Activity, BookOpen, Menu, Radar, Store, TriangleAlert, X } from "lucide-react";
+import { Activity, BookOpen, Menu, Radar, Store, TrendingUp, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
 import { usePeriods } from "../api/hooks";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/incidents", label: "Incidents", icon: TriangleAlert, end: false },
   { to: "/anomalies", label: "Anomalies", icon: Radar, end: false },
   { to: "/merchants", label: "Merchants", icon: Store, end: false },
+  { to: "/forecast", label: "Look ahead", icon: TrendingUp, end: false },
   { to: "/method", label: "How it works", icon: BookOpen, end: false },
 ];
 

@@ -1,7 +1,7 @@
 // Responsive checks: runs on the desktop, tablet and mobile projects (see playwright.config.ts).
 import { expect, test } from "@playwright/test";
 
-const ROUTES = ["/", "/incidents", "/incidents/INC-033", "/anomalies", "/merchants", "/merchants/MER-7175", "/method"];
+const ROUTES = ["/", "/incidents", "/incidents/INC-033", "/anomalies", "/merchants", "/merchants/MER-7175", "/forecast", "/method"];
 
 for (const path of ROUTES) {
   test(`no horizontal page overflow on ${path}`, async ({ page }, info) => {
