@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { resolvePath } from "./incidents";
 
-const ROUTES = ["/", "/incidents", "/incidents/:shared", "/anomalies", "/merchants", "/merchants/MER-7175", "/forecast", "/method"];
+const ROUTES = ["/", "/incidents", "/incidents/:shared", "/anomalies", "/merchants", "/merchants/MER-7175", "/forecast", "/notifications", "/method"];
 
 for (const path of ROUTES) {
   test(`no horizontal page overflow on ${path}`, async ({ page, request }, info) => {

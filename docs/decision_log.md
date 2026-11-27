@@ -400,7 +400,22 @@ These are observations, not decisions. Decisions below refer to them.
   - 6 new end-to-end journeys plus `/forecast` added to the layout and screenshot checks: 58 Playwright tests pass on desktop, tablet and mobile.
 - **Would change if:** operators want the forecast on the Overview. Then add a compact card that links to `/forecast`.
 
-## D-038 — SATIM look and plain language for controllers
+## D-038 — Email alerts: manual send through Resend, optional automatic stage that never emails history
+
+- **Recorded:** 2026-11-27 16:35 +01:00
+- **Problem:** An administrator should be informed of important incidents by email, without exposing secrets, sending to arbitrary addresses, emailing the whole historical dataset, or breaking the read-only design and the pipeline.
+- **Options:** SMTP; the Resend SDK; Resend's HTTPS API with the standard library; automatic alerts inside E3/E4.
+- **Decision:**
+  - **Provider:** Resend's HTTPS API called with Python's standard library (no new dependency). Credentials and recipients only in environment variables (`RESEND_API_KEY`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO`, `FRONTEND_URL`); missing or invalid values give a clear **503**, never a crash.
+  - **Manual send:** `POST /api/incidents/{id}/email-alert`, the API's only write action (it sends an email and changes no data). It has no body: recipients cannot be chosen by the browser. CORS now allows POST. A preview endpoint renders the email without sending.
+  - **Eligibility:** Critical or High severity, i.e. the detector's criticality of the incident's strongest seed day (same rule as the notification centre). Atypical-pattern incidents are informational and not emailed.
+  - **Wording:** every email carries "Historical evaluation alert — this incident was identified in the evaluation dataset and is not a real-time alert." (history-period incidents: an equivalent sentence).
+  - **Automatic stage:** a separate, optional last pipeline stage (`backend/alerts/auto.py`), off unless `ALERT_AUTO_SEND=true`. First run records every incident as seen and sends nothing; later runs email unseen qualifying incidents once, keyed by the content-based identity (not the INC number), with the identity also sent as Resend's Idempotency-Key. Failures are retried next run and never fail the pipeline. E3/E4 are unchanged.
+  - **Hardening after review:** the POST requires the header `X-SATIM-Action: send-email-alert` (forces a CORS preflight, so other websites cannot trigger it); one send per incident every 10 minutes and 20 per hour (429); provider error text stays in the server log. The automatic stage records each send immediately (no resend after a crash), only treats incidents starting after the last data date already seen as new (regenerated outputs never email history), and uses a lock file.
+- **Evidence:** 33 backend tests with a faked provider (template, privacy, configuration, provider failure, header, cooldown and cap, endpoint, duplicate prevention, crash safety, regenerated incidents, lock); 4 browser tests that never send a real email.
+- **Would change if:** the platform gets user accounts (restrict the action to administrators), or live data arrives (then the automatic stage becomes the main path and the historical wording changes).
+
+## D-039 — SATIM look and plain language for controllers
 
 - **Recorded:** 2026-11-27 17:18 +01:00
 - **Problem:** The desk must look like a SATIM tool and be readable by controllers who do not know the project's internal codes. The overview did not say what kind of problems happened. The volume-only network pulse hid the 5 Nov rejection spike, and showed the 1 Nov holiday dip like any other drop.

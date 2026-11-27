@@ -24,6 +24,8 @@ STAGES = [
     ("Activity forecast (E1)", BACKEND / "forecast" / "forecast.py", False),
     ("Incident detection", BACKEND / "incidents" / "build_incidents.py", False),
     ("Incident prioritization", BACKEND / "incidents" / "build_priorities.py", False),
+    # Off unless ALERT_AUTO_SEND=true; never sends on its first run; always exits 0.
+    ("Email alerts (optional)", BACKEND / "alerts" / "auto.py", False),
 ]
 
 

@@ -13,6 +13,7 @@ const Merchants = lazy(() => import("./pages/Merchants"));
 const MerchantDetail = lazy(() => import("./pages/MerchantDetail"));
 const Forecast = lazy(() => import("./pages/Forecast"));
 const Method = lazy(() => import("./pages/Method"));
+const Notifications = lazy(() => import("./pages/Notifications"));
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/merchants/:id" element={<MerchantDetail />} />
           <Route path="/forecast" element={<Forecast />} />
           <Route path="/method" element={<Method />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={
             <Empty title="This page does not exist">
               <Link to="/" className="font-medium text-brand-ink underline">Go to the overview</Link>

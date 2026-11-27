@@ -454,4 +454,4 @@ its evidence are in `forecast_summary.json` and
 | 1.5 | 2026-11-27 | §6 implemented: summary keys listed, detector use decided by the backtest. §5: the four `/api/forecast*` endpoints implemented with their response shapes. Awaiting team agreement. |
 | 1.4 | 2026-11-27 | New §4c: E3 output `incident_priority.csv` (18 columns: status, recovery, estimate, four components, priority, rank, owner, action, reasons). §4.5 now points to it: E3 columns are not added to `incidents.csv`. Awaiting team agreement. |
 | 1.5 | 2026-11-27 | §5: incident endpoints implemented (`/api/incidents`, `/api/incidents/{incident_id}`), serving the existing §4, §4b and §4c files unchanged. No output schema changed. |
-| 1.6 | 2026-11-27 | §5: `/api/filters` also returns `holidays` (date, name), the public holidays inside the date range from the forecast's cited calendar. Additive: no other field changed. Used by the overview's network pulse (D-038). |
+| 1.6 | 2026-11-27 | §5: `/api/filters` also returns `holidays` (date, name), the public holidays inside the date range from the forecast's cited calendar. Additive: no other field changed. Used by the overview's network pulse (D-039). |

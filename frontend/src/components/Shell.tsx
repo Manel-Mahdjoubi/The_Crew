@@ -6,6 +6,7 @@ import { usePeriods } from "../api/hooks";
 import logo from "../assets/satim-logo.png";
 import { day } from "../lib/format";
 import { ApiStatus } from "./ApiStatus";
+import { NotificationBell } from "./notifications";
 
 const NAV = [
   { to: "/", label: "Overview", icon: Activity, end: true },
@@ -87,11 +88,20 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Tablet and mobile: top bar and a slide-over menu */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-rule bg-panel px-4 py-2.5 lg:hidden">
         <Brand compact />
-        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="mobile-nav"
-          className="rounded-sm p-1.5 text-ink hover:bg-ledger">
-          <Menu aria-hidden className="size-5" /><span className="sr-only">Open navigation</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <NotificationBell tone="light" />
+          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="mobile-nav"
+            className="rounded-sm p-1.5 text-ink hover:bg-ledger">
+            <Menu aria-hidden className="size-5" /><span className="sr-only">Open navigation</span>
+          </button>
+        </div>
       </header>
+
+      {/* Desktop: slim top bar with the notification bell, white like the menu */}
+      <div className="sticky top-0 z-20 hidden items-center justify-end gap-3 border-b border-rule bg-panel px-8 py-2 lg:flex">
+        <span className="text-xs text-muted">Notifications: evaluation period, historical data, not live</span>
+        <NotificationBell tone="light" />
+      </div>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close navigation" onClick={() => setOpen(false)} />

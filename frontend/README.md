@@ -43,12 +43,13 @@ a forced HTTP 500 used to test the error state.
 |---|---|---|
 | `/` | Overview: Network Pulse (transactions or rejection rate, `?pulse=rejection`, public holidays marked), open-incident queue, period KPIs, types of problems (incidents by type), critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
 | `/incidents` | Incident queue: all / possible shared / single-merchant, filters in the URL, expandable "why" | `/api/incidents` |
-| `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline) |
+| `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members, email alert (preview, send to the server's administrators) | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline), `/api/alerts/email/status`, `/api/incidents/{id}/email-alert[/preview]` |
 | `/anomalies` | Anomaly explorer with every API filter | `/api/anomalies` |
 | `/anomalies/:merchantId/:date` | One scored merchant-day and its incident | `/api/anomalies/{m}/{d}`, `/api/incidents` |
 | `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
 | `/forecast` | Look ahead (E1): network forecast chart with 80%/95% ranges, day-by-day table with alerts, merchants to watch, every merchant's next 7 days, measured accuracy | `/api/forecast`, `/api/forecast/merchants`, `/api/forecast/backtest`, `/api/dashboard` (recent days) |
-| `/method` | How it works: a guide for controllers (what each page gives, including Look ahead; the steps; the five checks; priority and status; forecast alerts; glossary; limits) | none |
+| `/notifications` | Notification history: the evaluation period's incidents as notifications (severity, status, read/unread kept in this browser); the bell in the top bar opens the latest | `/api/incidents` |
+| `/method` | How it works: a guide for controllers (what each page gives, including Look ahead and Notifications; the steps; the five checks; priority and status; forecast alerts; glossary; limits) | none |
 
 ## Structure
 
@@ -72,7 +73,7 @@ tests/e2e/             Playwright: journeys, presentation, forecast, layout and 
   actions: the selected menu item, buttons, focus; links use the darker `brand-ink` (#c41c18) so text stays
   readable on white and on the page grey. Red stays out of charts because red already means "active incident";
   teal (`reference`) has one job, the normal level (reference and expected lines, forecast bands); bars and
-  meters are neutral grey. Status colours are only for status (D-038).
+  meters are neutral grey. Status colours are only for status (D-039).
 - **Words:** no internal codes on screen (pipeline stages, business items, check codes, rule or decision
   numbers). The detector's checks have names (activity-drop, surge, rejection, no-activity, overall-pattern).
   Texts written by the pipeline go through `plainText()`, which drops check codes in brackets and names the
