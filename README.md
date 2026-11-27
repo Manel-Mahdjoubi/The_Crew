@@ -49,7 +49,7 @@ This runs every stage in order:
 |---|---|---|---|
 | 1. Data preparation | `backend/data/prepare_data.py` | `data/processed/` | ✅ available |
 | 2. Data quality checks | `backend/data/quality_checks.py` | `data/processed/quality_checks.txt` | ✅ available (66 checks) |
-| 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ available ([model evaluation](docs/model_evaluation.md)) |
+| 3. Anomaly detection | `backend/detection/predict.py` | `outputs/anomalies.csv`, `outputs/y_pred_anomalies.csv` | ✅ statistical detector, D-039 ([how it decides](backend/detection/README.md), [model evaluation](docs/model_evaluation.md)) |
 | 4. Activity forecast (E1) | `backend/forecast/forecast.py` | `outputs/forecasts.csv`, `outputs/forecast_network.csv`, `outputs/forecast_backtest.csv`, `outputs/forecast_summary.json` | ✅ available |
 | 5. Incident detection | `backend/incidents/build_incidents.py` | `outputs/incidents.csv`, `outputs/incident_members.csv` | ✅ correlation (E4) available ([rules](backend/incidents/README.md)) |
 | 6. Incident prioritization | `backend/incidents/build_priorities.py` | `outputs/incident_priority.csv` | ✅ triage (E3) available: status, priority, rank, owner, action ([rules](backend/incidents/README.md)) |
@@ -63,7 +63,7 @@ in `data/`, run the detection stage directly against the already-committed
 
 ```bash
 python backend/detection/predict.py    # writes outputs/anomalies.csv, outputs/y_pred_anomalies.csv
-python backend/detection/evaluate.py   # chronological validation, writes docs/model_evaluation.md
+python backend/detection/evaluate.py   # V1 baseline vs production detector, writes docs/model_evaluation.md
 python backend/incidents/build_incidents.py   # writes outputs/incidents.csv, outputs/incident_members.csv
 python backend/incidents/build_priorities.py  # writes outputs/incident_priority.csv
 ```

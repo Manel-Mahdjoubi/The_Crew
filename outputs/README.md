@@ -25,8 +25,16 @@ The incident files and their rules are described in
 
 These files contain no card data.
 
-**Current version:** regenerated on 2026-11-27 after decision D-030 (negative
-transaction amounts converted to positive during cleaning). Compared with the
-earlier files: 38 flagged test days instead of 39, 34 incidents instead of 38,
-and incident IDs renumbered. Do not hard-code incident IDs; look them up
-through the API. Details are in `docs/decision_log.md` (D-030).
+**Current version:** regenerated on 2026-11-27 after decision D-039 (the
+statistical detector replaced the hybrid; inputs are the D-030 files, with
+negative amounts converted to positive):
+
+- `anomalies.csv`: 2,601 scored merchant-days, 119 flagged (62 train, 57 test); signals S1–S4 only (no S5 alert).
+- `y_pred_anomalies.csv`: 711 template rows, 57 flagged.
+- `incidents.csv`: 66 incidents (test: 1 shared + 25 single-merchant; train: 40); `incident_members.csv`: 119 members.
+- Forecast files: the backtest now selects the method that uses the detector's flags (D-040).
+
+Compared with the previous files (V1 detector after D-030): 38 → 57 flagged
+test days, 34 → 66 incidents, and incident IDs renumbered. Do not hard-code
+incident IDs; look them up through the API. Details are in
+`docs/decision_log.md` (D-030, D-039, D-040).

@@ -216,11 +216,20 @@ Possible fixes, which are the AI team's choice and are not done in the shared fi
 - Use more robust references, such as `hist_median_count_28d` or the same-weekday mean.
 - Freeze the baseline at the start of a detected episode.
 
+> **Status (D-039):** the detector uses the 28-day **median** of the merchant's
+> own past (robust to a few anomalous days) plus a 3-day sustained-drop test.
+> Long episodes still lower their own reference; skipping flagged days or
+> freezing the baseline is not implemented.
+
 ### 2. Small daily volumes make rates noisy
 
 Merchants average about 13 payments a day. One declined payment out of 4 is
 already a 25% rejection rate. Always look at `transaction_count` next to any
 rate, and consider a minimum-volume rule before alerting.
+
+> **Status (D-039):** the decline test uses the day's own transaction count as
+> its denominator (Beta-Binomial), and the amount test needs at least 5
+> transactions.
 
 ### 3. Few labels, all in one week
 
@@ -234,12 +243,21 @@ On 1 Nov (a public holiday in Algeria) network activity drops to about 60% of
 normal. This is not an outage. A holiday column, built from a cited public
 calendar, still needs to be added during feature engineering.
 
+> **Status (D-039):** handled in the detector, not in the shared files. On a day
+> named by the cited calendar (`backend/forecast/holidays.py`, D-033) the
+> expected volume is multiplied by that day's network-wide ratio (0.590 on
+> 1 Nov). The forecast has its own holiday factor (D-033).
+
 ### 5. New merchant MER-6060
 
 MER-6060 has no training history (`has_training_history = 0`) and only 0–10
 days of test history. Its 28-day features appear after 7 days, and its
 same-weekday mean is always empty. It needs a documented fallback, such as a
 category-level or network-level reference.
+
+> **Status (D-039):** a merchant with fewer than 7 days of its own history is
+> scored against its category for context but never flagged (criticality
+> `none`). MER-6060 has 0 flags in the test period.
 
 ### 6. Amounts
 

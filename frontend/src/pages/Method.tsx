@@ -23,8 +23,9 @@ export default function Method() {
             the last day in the data is shown in the header, and each status describes that day.
           </p>
           <p>
-            The dataset has two periods. The <strong className="font-medium text-ink">history</strong> (training period) is what the
-            detection model learned from, and includes labelled examples. The <strong className="font-medium text-ink">evaluation
+            The dataset has two periods. The <strong className="font-medium text-ink">history</strong> (training period) is where the
+            detection model takes its normal levels and alert thresholds from, without reading the labels; its labelled examples are used
+            only to measure the model afterwards. The <strong className="font-medium text-ink">evaluation
             period</strong> follows it and has no labels; it is the default view everywhere. Rankings and statuses are computed separately
             for each period, so history never uses later data.
           </p>
@@ -33,15 +34,27 @@ export default function Method() {
 
         <Section title="Detection: one score per merchant-day">
           <p>
-            For every merchant and every day, the model compares the day with the merchant's own past. Four interpretable checks look for
-            the signals the challenge requires: a sudden drop in activity (S1), an unusual surge (S2), a rise in rejected payments (S3) and
-            a day without any activity (S4). A fifth, multivariate check (S5) catches days that look unusual overall without crossing any
-            single threshold; it is less specific, so it carries lower confidence.
+            For every merchant and every day, the model compares the day with that merchant's own reference level: its usual activity
+            over the previous 28 days, never including the day itself or anything later. The expected number of payments is adjusted for
+            the day of the week and, on a public holiday from the official calendar, for how much the whole network slowed down that day.
           </p>
           <p>
-            The result is a score from 0 to 100. A score of 95 or more flags the day. The score is not a probability. Each flagged day shows
-            the indicator that moved, its observed value, the reference it was compared with and a short explanation. Criticality bands
+            Four checks look for the signals the challenge requires: a sudden drop in activity (S1), an unusual surge in payments or in
+            payment amounts (S2), a rise in rejected payments (S3) and a day without any activity (S4). Each check asks how unlikely the
+            day is for this merchant. The amount check is only made on days with at least 5 payments, because a typical amount computed
+            from 2 or 3 payments is not reliable. A merchant needs at least 7 days of its own history before it can be flagged; until
+            then it is shown for context only.
+          </p>
+          <p>
+            The result is a score from 0 to 100. A score of 95 or more flags the day: 95 is where a check crosses its alert level, set
+            on the first part of the history without using any label. The score is not a probability. Each flagged day shows the
+            indicator that moved, its observed value, the reference it was compared with and a short explanation. Criticality bands
             (critical, high, medium, low) are derived from the score <Provisional /> until the business taxonomy is written.
+          </p>
+          <p>
+            A supplementary multivariate model (an Isolation Forest) is computed for context only: it never flags a day on its own, and
+            when it finds a flagged day unusual overall this is noted among the contributing factors. The current model therefore raises
+            no S5 ("atypical overall") alerts; S5 remains a recognised type in filters and incidents.
           </p>
         </Section>
 
@@ -89,7 +102,14 @@ export default function Method() {
           <ul className="list-disc space-y-1.5 pl-5">
             <li>The data is daily: nothing here is minute-level or real-time.</li>
             <li>Only days the model flags can form an incident; a problem the model misses is not shown as an incident.</li>
-            <li>The model detects activity drops less reliably than interruptions and rejection increases.</li>
+            <li>
+              There is no separate labelled test set: all labelled examples fall in one week, which is also where the model was
+              checked. Its measured accuracy is indicative, not a guarantee for new periods.
+            </li>
+            <li>
+              On a public holiday the expected activity is lowered by the network-wide dip, so a genuine outage on that same day can be
+              partly hidden by the adjustment.
+            </li>
             <li>Weights, thresholds, criticality bands and roles are starting values, not validated against confirmed incidents.</li>
             <li>The network reference line in the overview is the mean of the previous 28 days' network totals, computed in the browser from the API's daily figures.</li>
           </ul>
