@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { useAnomalies, useIncidents, useMerchant, usePeriods, useTransactions } from "../api/hooks";
 import { MerchantForecast } from "../components/MerchantForecast";
 import { TrendChart } from "../components/TrendChart";
-import { Pager, Segmented, Select, useUrlState } from "../components/controls";
+import { ChannelField, Pager, Segmented, Select, useChannelFilter, useUrlState } from "../components/controls";
 import { CriticalityTag, Dates, Empty, ErrorState, Loading, Note, PageHeader, Panel, SharedTag, ShareBar, Stat, StatusChip } from "../components/ui";
 import { amount, count, day, dayRange, decimal, indicatorValue, pct, signalLabel, typeLabel } from "../lib/format";
 import { usePeriodRange } from "./Merchants";
@@ -17,7 +17,11 @@ export default function MerchantDetail() {
   const tab = get("tab", "anomalies");
   const range = usePeriodRange(period);
   const periods = usePeriods();
-  const detail = useMerchant(id, { start_date: range?.start_date, end_date: range?.end_date }, Boolean(range));
+  const { channel, channels, setChannel } = useChannelFilter();
+  const only = channel || undefined;
+  const detail = useMerchant(id, { start_date: range?.start_date, end_date: range?.end_date, channel: only }, Boolean(range));
+  // Every channel, for the channel breakdown (the same request as `detail` when no channel is selected).
+  const overall = useMerchant(id, { start_date: range?.start_date, end_date: range?.end_date }, Boolean(range));
 
   return (
     <>
@@ -34,11 +38,14 @@ export default function MerchantDetail() {
             <>
               <PageHeader title={<span className="num">{m.merchant_id}</span>}
                 lead={<>{m.merchant_category} · monitored since {day(m.first_seen_date)}{m.has_training_history ? "" : " · new merchant, limited history"}</>}>
-                <Segmented label="Period" value={period} onChange={(v) => set({ period: v === "test" ? undefined : v })}
-                  options={[{ value: "test", label: "Evaluation period" }, { value: "train", label: "History" }, { value: "all", label: "Both" }]} />
+                <div className="flex flex-wrap items-end gap-3">
+                  <ChannelField value={channel} onChange={setChannel} channels={channels} />
+                  <Segmented label="Period" value={period} onChange={(v) => set({ period: v === "test" ? undefined : v })}
+                    options={[{ value: "test", label: "Evaluation period" }, { value: "train", label: "History" }, { value: "all", label: "Both" }]} />
+                </div>
               </PageHeader>
 
-              <Panel className="mb-5" title={`Activity, ${dayRange(range.start_date, range.end_date)}`}>
+              <Panel className="mb-5" title={`Activity, ${dayRange(range.start_date, range.end_date)}${channel ? ` · ${channel} only` : ""}`}>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
                   <Stat label="Transactions" value={count(m.transaction_count)} sub={`${decimal(m.avg_daily_transactions, 1)} per day`} />
                   <Stat label="Rejection rate" value={pct(m.rejection_rate, 2)} sub={`${count(m.declined_count)} declined`} />
@@ -50,17 +57,20 @@ export default function MerchantDetail() {
               </Panel>
 
               <div className="mb-5 grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                <Panel title="Daily transactions" aside="Teal: 28-day reference (past days only)">
+                <Panel title={channel ? `Daily transactions on ${channel}` : "Daily transactions"}
+                  aside={channel ? "28-day reference hidden: it covers all channels" : "Teal: 28-day reference (past days only)"}>
                   <TrendChart data={daily.map((d) => ({ date: d.date, value: d.transaction_count, reference: d.hist_mean_count_28d }))}
-                    valueLabel="Transactions" referenceLabel="28-day reference" format={(v) => (v === null ? "n/a" : String(Math.round(v)))} />
+                    valueLabel="Transactions" referenceLabel={channel ? undefined : "28-day reference"} format={(v) => (v === null ? "n/a" : String(Math.round(v)))} />
                   <p className="mt-2 text-xs text-muted">{detail.data.references_note}</p>
                 </Panel>
                 <Panel title="Payment channels">
                   <ul className="space-y-3">
-                    {detail.data.by_channel.map((c) => (
-                      <li key={c.payment_channel}>
+                    {(overall.data ?? detail.data).by_channel.map((c) => (
+                      <li key={c.payment_channel} aria-current={c.payment_channel === channel ? "true" : undefined}>
                         <div className="mb-1 flex justify-between gap-3 text-[0.8125rem]">
-                          <span className="truncate">{c.payment_channel}</span>
+                          <span className={c.payment_channel === channel ? "truncate font-semibold" : "truncate"}>
+                            {c.payment_channel}{c.payment_channel === channel && <span className="ml-1.5 text-2xs font-medium text-brand-ink">selected</span>}
+                          </span>
                           <span className="num shrink-0 text-muted">{pct(c.share)} · <span className="text-ink">{pct(c.rejection_rate)}</span></span>
                         </div>
                         <ShareBar value={c.share} />
@@ -79,7 +89,7 @@ export default function MerchantDetail() {
               </div>
               {tab === "anomalies" && <MerchantAnomalies id={id} />}
               {tab === "incidents" && <MerchantIncidents id={id} />}
-              {tab === "transactions" && <MerchantTransactions id={id} range={range} />}
+              {tab === "transactions" && <MerchantTransactions id={id} range={range} channel={only} />}
             </>
           );
         })()}
@@ -138,11 +148,11 @@ function MerchantIncidents({ id }: { id: string }) {
   );
 }
 
-function MerchantTransactions({ id, range }: { id: string; range: { start_date: string; end_date: string } }) {
+function MerchantTransactions({ id, range, channel }: { id: string; range: { start_date: string; end_date: string }; channel?: string }) {
   const { get, set } = useUrlState();
   const status = get("status");
   const offset = Number(get("offset", "0")) || 0;
-  const result = useTransactions({ merchant_id: id, start_date: range.start_date, end_date: range.end_date, status: status || undefined, limit: TX_PAGE, offset });
+  const result = useTransactions({ merchant_id: id, start_date: range.start_date, end_date: range.end_date, channel, status: status || undefined, limit: TX_PAGE, offset });
   return (
     <Panel bodyClassName="p-0">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule-soft p-3">

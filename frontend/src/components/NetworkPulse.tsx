@@ -66,8 +66,10 @@ function packRows(incidents: Incident[], index: Map<string, number>) {
 /** A small diamond: the public-holiday marker, in the chart and in its legend. */
 const diamond = (cx: number, top: number) => `M${cx.toFixed(1)},${top} l4,4 l-4,4 l-4,-4 z`;
 
-export function NetworkPulse({ daily, incidents, test, measure = "transactions", holidays = [] }: {
+export function NetworkPulse({ daily, incidents, test, measure = "transactions", holidays = [], channel }: {
   daily: DailyPoint[]; incidents: Incident[]; test: Period; measure?: PulseMeasure; holidays?: Holiday[];
+  /** Set when the series covers one payment channel only. */
+  channel?: string;
 }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const navigate = useNavigate();
@@ -134,7 +136,7 @@ export function NetworkPulse({ daily, incidents, test, measure = "transactions",
   const hovered = hover !== null ? daily[hover] : null;
   const hoveredValue = hover !== null ? values[hover] : null;
   const hoveredRef = hover !== null ? reference[hover] : null;
-  const what = rate ? "Daily network rejection rate" : "Daily network transactions";
+  const what = (rate ? "Daily network rejection rate" : "Daily network transactions") + (channel ? ` on ${channel}` : "");
   const holidayText = holidayAt.size
     ? `, and ${holidayAt.size} public ${holidayAt.size === 1 ? "holiday" : "holidays"} (${[...holidayAt.keys()].map((d) => day(d)).join(", ")})`
     : "";

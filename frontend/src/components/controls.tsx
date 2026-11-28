@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
+import { useFilterOptions } from "../api/hooks";
 
 export function useUrlState() {
   const [params, setParams] = useSearchParams();
@@ -63,6 +64,29 @@ export function MerchantField({ value, onChange, merchants, label = "Merchant" }
         {merchants.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
     </Field>
+  );
+}
+
+/**
+ * The payment-channel filter (specification §2.1), kept in the URL as ?channel=.
+ * Only channels listed by /api/filters are used; any other value is ignored, never sent to the API.
+ */
+export function useChannelFilter() {
+  const { get, set } = useUrlState();
+  const { data } = useFilterOptions();
+  const channels = data?.channels ?? [];
+  const requested = get("channel");
+  const channel = channels.includes(requested) ? requested : "";
+  return { channel, channels, setChannel: (v: string) => set({ channel: v || undefined }) };
+}
+
+export function ChannelField({ value, onChange, channels }: {
+  value: string; onChange: (v: string) => void; channels: string[];
+}) {
+  return (
+    <Select label="Payment channel" value={value} onChange={onChange}
+      options={[{ value: "", label: "All channels" },
+        ...channels.map((c) => ({ value: c, label: c === "Unknown" ? "Unknown (missing in the data)" : c }))]} />
   );
 }
 

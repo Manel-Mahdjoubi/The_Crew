@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { Link } from "react-router";
 import { useMerchants, usePeriods } from "../api/hooks";
 import { DataPeriodBadge } from "../components/Shell";
-import { Segmented, useUrlState } from "../components/controls";
+import { ChannelField, Segmented, useChannelFilter, useUrlState } from "../components/controls";
 import { Empty, ErrorState, Loading, PageHeader, Panel } from "../components/ui";
 import { amount, count, day, dayRange, decimal, pct } from "../lib/format";
 
@@ -30,7 +30,8 @@ export default function Merchants() {
   const order = (get("order", sortBy === "merchant_id" ? "asc" : "desc")) as "asc" | "desc";
   const range = usePeriodRange(period);
   const periods = usePeriods();
-  const result = useMerchants({ start_date: range?.start_date, end_date: range?.end_date, sort_by: sortBy, order }, Boolean(range));
+  const { channel, channels, setChannel } = useChannelFilter();
+  const result = useMerchants({ start_date: range?.start_date, end_date: range?.end_date, channel: channel || undefined, sort_by: sortBy, order }, Boolean(range));
 
   const needle = search.trim().toLowerCase();
   const rows = (result.data?.items ?? []).filter((m) => !needle || m.merchant_id.toLowerCase().includes(needle) || m.merchant_category.toLowerCase().includes(needle));
@@ -42,7 +43,7 @@ export default function Merchants() {
 
   return (
     <>
-      <PageHeader title="Merchants" lead={range ? `Activity per merchant, ${dayRange(range.start_date, range.end_date)}.` : undefined}>
+      <PageHeader title="Merchants" lead={range ? `Activity per merchant, ${dayRange(range.start_date, range.end_date)}${channel ? `, ${channel} payments only` : ""}.` : undefined}>
         <DataPeriodBadge className="text-right" />
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -52,8 +53,11 @@ export default function Merchants() {
           <input type="search" value={search} onChange={(e) => set({ q: e.target.value })} placeholder="Search by merchant or category"
             className="h-9 w-full rounded-sm border border-rule bg-white pl-8 pr-2 text-[0.8125rem] placeholder:text-faint" />
         </label>
-        <Segmented label="Period" value={period} onChange={(v) => set({ period: v === "test" ? undefined : v })}
-          options={[{ value: "test", label: "Evaluation period" }, { value: "train", label: "History" }, { value: "all", label: "Both" }]} />
+        <div className="flex flex-wrap items-end gap-3">
+          <ChannelField value={channel} onChange={setChannel} channels={channels} />
+          <Segmented label="Period" value={period} onChange={(v) => set({ period: v === "test" ? undefined : v })}
+            options={[{ value: "test", label: "Evaluation period" }, { value: "train", label: "History" }, { value: "all", label: "Both" }]} />
+        </div>
       </div>
       <Panel bodyClassName="p-0">
         {periods.error ? <div className="p-4"><ErrorState error={periods.error} onRetry={periods.refetch} what="dataset information" /></div>

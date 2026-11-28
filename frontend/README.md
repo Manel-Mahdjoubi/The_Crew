@@ -41,12 +41,12 @@ a forced HTTP 500 used to test the error state.
 
 | Route | Page | API |
 |---|---|---|
-| `/` | Overview: Network Pulse (transactions or rejection rate, `?pulse=rejection`, public holidays marked), open-incident queue, period KPIs, types of problems (incidents by type), critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
+| `/` | Overview: payment-channel filter (`?channel=`) for the pulse, the KPIs and the category breakdown; Network Pulse (transactions or rejection rate, `?pulse=rejection`, public holidays marked), open-incident queue, period KPIs, types of problems (incidents by type), critical anomalies, breakdowns | `/api/filters`, `/api/dashboard`, `/api/incidents`, `/api/anomalies` |
 | `/incidents` | Incident queue: all / possible shared / single-merchant, filters in the URL, expandable "why" | `/api/incidents` |
 | `/incidents/:id` | Incident: evidence (E4), priority breakdown, status and recovery, estimate, timeline, members | `/api/incidents/{id}`, `/api/merchants/{id}` or `/api/dashboard` (timeline) |
 | `/anomalies` | Anomaly explorer with every API filter | `/api/anomalies` |
 | `/anomalies/:merchantId/:date` | One scored merchant-day and its incident | `/api/anomalies/{m}/{d}`, `/api/incidents` |
-| `/merchants`, `/merchants/:id` | Directory and merchant detail (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
+| `/merchants`, `/merchants/:id` | Directory and merchant detail, both with the payment-channel filter (activity, references, "Next 7 days" forecast panel, flagged days, incidents, transactions) | `/api/merchants`, `/api/merchants/{id}`, `/api/forecast/merchants/{id}`, `/api/anomalies`, `/api/incidents`, `/api/transactions` |
 | `/forecast` | Look ahead (E1): network forecast chart with 80%/95% ranges, day-by-day table with alerts, merchants to watch, every merchant's next 7 days, measured accuracy | `/api/forecast`, `/api/forecast/merchants`, `/api/forecast/backtest`, `/api/dashboard` (recent days) |
 | `/notifications` | Notification history: the evaluation period's incidents as notifications (severity, status, read/unread kept in this browser); the bell in the top bar opens the latest | `/api/incidents` |
 | `/method` | How it works: a guide for controllers (what each page gives, including Look ahead and Notifications; the steps; the five checks; priority and status; forecast alerts; glossary; limits) | none |
@@ -64,7 +64,7 @@ src/
 │                      NetworkPulse (custom SVG), ProblemTypes, TrendChart (Recharts), incident (priority bars)
 └── pages/             one file per route, lazy-loaded
 public/favicon.png     the logo's disc, used as the browser-tab icon
-tests/e2e/             Playwright: journeys, presentation, forecast, layout and screens specs
+tests/e2e/             Playwright: journeys, presentation, forecast, filters, notifications, layout and screens specs
 ```
 
 ## Look and language
@@ -91,3 +91,7 @@ tests/e2e/             Playwright: journeys, presentation, forecast, layout and 
   computed in the browser from `/api/dashboard` daily values (the API has no network-level reference).
   For the rejection rate it is the previous 28 days' declined payments divided by all their payments.
 - Public holidays on the pulse come from `/api/filters` (`holidays`); no date is typed in the frontend.
+- The payment-channel filter (`?channel=`) applies to activity figures and transactions only. Anomalies,
+  incidents and the forecast always cover all channels, because the model scores each merchant-day as a whole;
+  a merchant's 28-day reference is hidden under a channel filter because it describes all channels (D-042).
+  A channel that `/api/filters` does not list is ignored.
